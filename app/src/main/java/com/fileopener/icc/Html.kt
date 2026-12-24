@@ -47,6 +47,19 @@ object Html {
             .slide h2{font-size:22px;margin-bottom:14px}
             .slide p{margin:0 0 8px}
             .empty{color:${p.muted};text-align:center;padding:40px 0}
+            td.sel{outline:2px solid ${p.green};outline-offset:-2px;background:rgba(49,134,22,.08)}
+            .nogrid .grid td,.nogrid .grid th{border-color:transparent}
+            .print .paper{width:794px;max-width:none;min-height:1123px;padding:72px 76px;margin:0 auto 18px;border-radius:2px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+            .lightpage .paper,.lightpage .slide{background:#fff !important;color:#1f1f1f !important}
+            .present{padding:0}
+            .present .slide{max-width:none;min-height:100vh;border-radius:0;margin:0;display:flex;flex-direction:column;justify-content:center;padding:4vh 6vw;font-size:2.4vh}
+            .present .slide h2{font-size:4.5vh}
+            .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+            .thumb{background:${p.canvas};border-radius:10px;overflow:hidden;border:2px solid transparent}
+            .thumb.cur{border-color:${p.green}}
+            .thumb .tin{height:96px;overflow:hidden;pointer-events:none}
+            .thumb .tin .slide{zoom:.3;min-height:300px;border-radius:0}
+            .thumb span{display:block;text-align:center;font-size:12px;color:${p.muted};padding:4px 0}
         """.trimIndent()
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>$css</style></head><body class=\"$kind\">$body</body></html>"
     }

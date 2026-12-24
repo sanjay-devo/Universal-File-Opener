@@ -11,7 +11,8 @@ import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /** Result of converting a file: one or more HTML pages, shown single, as tabs (sheets) or paged (slides). */
-class Rendered(val pages: List<String>, val labels: List<String> = emptyList(), val mode: Mode = Mode.SINGLE, val notice: Int? = null) {
+class Rendered(val pages: List<String>, val labels: List<String> = emptyList(), val mode: Mode = Mode.SINGLE, val notice: Int? = null,
+               val notes: List<String> = emptyList()) {
     enum class Mode { SINGLE, TABS, PAGED }
 }
 
@@ -451,9 +452,11 @@ object Office {
             if (p.eventType == XmlPullParser.START_TAG && p.name == "p:sldId") p.attr("r:id")?.let { rel[it] }?.let { slides += it }
         }
         if (slides.isEmpty()) throw UnsupportedFile()
+        val notes = ArrayList<String>()
         val pages = slides.map { path ->
-            val bytes = zip[path] ?: return@map Html.page(pal, "<div class=\"slide\"></div>", "slides")
             val srel = rels(zip, path.substringBeforeLast('/') + "/_rels/" + path.substringAfterLast('/') + ".rels")
+            notes += runCatching { srel.values.firstOrNull { it.contains("notesSlide") }?.let { notesText(zip[it]) } }.getOrNull() ?: ""
+            val bytes = zip[path] ?: return@map Html.page(pal, "<div class=\"slide\"></div>", "slides")
             val out = StringBuilder()
             val sp = parser(bytes)
             var phType = ""; var inSp = false; var para = StringBuilder(); var b = false; var i = false; var sz = 0
@@ -499,7 +502,26 @@ object Office {
             if (inSp) Unit
             Html.page(pal, "<div class=\"slide\">$out</div>", "slides")
         }
-        return Rendered(pages, mode = Rendered.Mode.PAGED)
+        return Rendered(pages, mode = Rendered.Mode.PAGED, notes = notes)
+    }
+
+    /** Speaker notes: text of the body placeholder on a notes slide. */
+    private fun notesText(bytes: ByteArray?): String {
+        bytes ?: return ""
+        val p = parser(bytes)
+        val out = StringBuilder(); var ph = ""; var para = StringBuilder()
+        while (p.next() != XmlPullParser.END_DOCUMENT) {
+            when (p.eventType) {
+                XmlPullParser.START_TAG -> when (p.name) {
+                    "p:sp" -> ph = ""
+                    "p:ph" -> ph = p.attr("type") ?: "body"
+                    "a:p" -> para = StringBuilder()
+                    "a:t" -> if (ph == "body") para.append(p.nextText())
+                }
+                XmlPullParser.END_TAG -> if (p.name == "a:p" && ph == "body" && para.isNotBlank()) out.append(para.trim()).append('\n')
+            }
+        }
+        return out.toString().trim()
     }
 
     fun odp(zip: Map<String, ByteArray>, pal: Palette): Rendered {

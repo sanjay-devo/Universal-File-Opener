@@ -82,6 +82,242 @@ class ViewerActivity : AppCompatActivity() {
 
     private class PasswordNeeded : Exception()
 
+    // ---------- Google-apps-style view modes ----------
+    private enum class VMode { DOC, SHEET, SLIDE, CODE, OTHER }
+    private val vmode: VMode get() = when {
+        kind == Kind.EPUB -> VMode.DOC
+        kind == Kind.CBZ || kind == Kind.ZIP || kind == Kind.APK || kind == Kind.HTML || kind == Kind.SVG -> VMode.OTHER
+        kind?.category == Category.DOC -> VMode.DOC
+        kind?.category == Category.SHEET -> VMode.SHEET
+        kind?.category == Category.SLIDE -> VMode.SLIDE
+        kind?.category == Category.TEXT -> VMode.CODE
+        else -> VMode.OTHER
+    }
+    /** JS only for pages this app generated from escaped content; raw HTML/SVG files stay script-free. */
+    private val jsAllowed: Boolean get() = kind != Kind.HTML && kind != Kind.SVG
+    private var printLayout = false
+    private var lightPage = false
+    private var gridlines = true
+    private var presenting = false
+    private var slideGrid = false
+
+    private val toolsJs = """
+        (function(){
+          document.querySelectorAll('a[href]').forEach(function(a){ if(/^\s*javascript:/i.test(a.getAttribute('href'))) a.removeAttribute('href'); });
+          var hs=document.querySelectorAll('h1,h2,h3,h4'); for(var i=0;i<hs.length;i++) hs[i].id='fo_h'+i;
+          var g=document.querySelector('.grid table');
+          if(g && window.FO && !g.foBound){ g.foBound=1; g.addEventListener('click',function(e){
+            var td=e.target.closest('td'); if(!td||td.classList.contains('rn')) return;
+            var o=document.querySelector('td.sel'); if(o) o.classList.remove('sel'); td.classList.add('sel');
+            var h=g.rows[0].cells[td.cellIndex]; FO.cell((h?h.textContent:'')+td.parentNode.cells[0].textContent, td.textContent);
+          }); }
+          if(window.FO && !document.foTap){ document.foTap=1; document.addEventListener('click',function(e){
+            if(document.body.classList.contains('present')) FO.tap(e.clientX/window.innerWidth);
+          }); }
+        })();
+    """.trimIndent()
+
+    private fun js(code: String, cb: ((String?) -> Unit)? = null) { web?.evaluateJavascript(code) { cb?.invoke(it) } }
+
+    private fun applyPageState() {
+        if (!jsAllowed) return
+        val cls = listOfNotNull(
+            if (printLayout && vmode == VMode.DOC) "print" else null,
+            if (lightPage) "lightpage" else null,
+            if (!gridlines) "nogrid" else null,
+            if (presenting) "present" else null
+        ).joinToString(" ")
+        js(toolsJs)
+        js("document.body.classList.remove('print','lightpage','nogrid','present');" +
+            (if (cls.isNotEmpty()) "document.body.classList.add(${cls.split(' ').joinToString(",") { "'$it'" }});" else "") +
+            (if (printLayout && vmode == VMode.DOC) "document.body.style.zoom=Math.min(1,(window.innerWidth)/(794+24));" else "document.body.style.zoom='';"))
+    }
+
+    inner class Bridge {
+        @android.webkit.JavascriptInterface fun cell(ref: String, value: String) { main.post { showCell(ref, value) } }
+        @android.webkit.JavascriptInterface fun slide(i: Int) { main.post { slideGrid = false; bottomBar.visibility = if ((rendered?.pages?.size ?: 0) > 1 && !fullscreen) View.VISIBLE else bottomBar.visibility; go(i) } }
+        @android.webkit.JavascriptInterface fun tap(x: Float) { main.post { if (presenting) { if (x < 0.3f) go(page - 1) else go(page + 1) } } }
+    }
+
+    private fun showCell(ref: String, value: String) {
+        findViewById<View>(R.id.cellBar).visibility = View.VISIBLE
+        findViewById<TextView>(R.id.cellRef).text = ref
+        findViewById<TextView>(R.id.cellValue).text = value
+    }
+
+    /** Sets up the top bar for the kind of document, like the Google apps in view mode. */
+    private fun setupToolbar() {
+        when (vmode) {
+            VMode.DOC -> {
+                bar.action(bar.a1, R.drawable.ic_toc, R.string.outline) { showOutline() }
+                bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
+            }
+            VMode.SHEET -> {
+                bar.action(bar.a1, R.drawable.ic_table_chart, R.string.go_to_cell) { askCell() }
+                bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
+            }
+            VMode.SLIDE -> {
+                bar.action(bar.a1, R.drawable.ic_grid_view, R.string.slide_grid) { toggleSlideGrid() }
+                bar.action(bar.a2, R.drawable.ic_play, R.string.present) { setPresenting(true) }
+            }
+            else -> if (kind != Kind.SVG) bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
+        }
+    }
+
+    private fun showOutline() {
+        js("JSON.stringify(Array.prototype.map.call(document.querySelectorAll('h1,h2,h3,h4'),function(h){return [h.tagName, h.textContent.trim().substring(0,140)];}))") { res ->
+            val arr = runCatching { org.json.JSONArray(org.json.JSONTokener(res).nextValue() as String) }.getOrNull()
+            val items = ArrayList<Pair<Int, String>>()
+            if (arr != null) for (i in 0 until arr.length()) {
+                val e = arr.getJSONArray(i); val t = e.getString(1); if (t.isNotBlank()) items += i to ("    ".repeat((e.getString(0).last() - '1').coerceIn(0, 3)) + t)
+            }
+            val b = MaterialAlertDialogBuilder(this).setTitle(R.string.outline)
+            if (items.isEmpty()) b.setMessage(R.string.no_outline).setPositiveButton(R.string.ok, null).show()
+            else b.setItems(items.map { it.second }.toTypedArray()) { _, w -> js("var e=document.getElementById('fo_h${items[w].first}'); if(e) e.scrollIntoView();") }
+                .setNegativeButton(R.string.cancel, null).show()
+        }
+    }
+
+    private fun showWordCount() {
+        js("(function(){var t=(document.body.innerText||'');var w=t.trim()?t.trim().split(/\\s+/).length:0;return JSON.stringify([w,t.length,t.replace(/\\s/g,'').length]);})()") { res ->
+            val a = runCatching { org.json.JSONArray(org.json.JSONTokener(res).nextValue() as String) }.getOrNull() ?: return@js
+            val pages = rendered?.pages?.size ?: 1
+            val scope = if (pages > 1) "\n\n" + getString(R.string.count_scope, page + 1, pages) else ""
+            val msg = getString(R.string.words) + ": " + "%,d".format(a.getInt(0)) + "\n" +
+                getString(R.string.characters) + ": " + "%,d".format(a.getInt(1)) + "\n" +
+                getString(R.string.characters_no_spaces) + ": " + "%,d".format(a.getInt(2)) + scope
+            MaterialAlertDialogBuilder(this).setTitle(R.string.word_count).setMessage(msg).setPositiveButton(R.string.ok, null).show()
+        }
+    }
+
+    private fun askTextSize() {
+        val opts = intArrayOf(75, 90, 100, 115, 130, 150, 175, 200)
+        val cur = opts.indexOfFirst { it == Prefs.textZoom }.coerceAtLeast(2)
+        MaterialAlertDialogBuilder(this).setTitle(R.string.text_size)
+            .setSingleChoiceItems(opts.map { "$it%" }.toTypedArray(), cur) { d, w -> Prefs.textZoom = opts[w]; web?.settings?.textZoom = opts[w]; d.dismiss() }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun askCell() {
+        val input = EditText(this).apply { hint = "A1"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS; setSingleLine() }
+        val d = resources.displayMetrics.density
+        val wrap = FrameLayout(this).apply { setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), 0); addView(input) }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.go_to_cell).setView(wrap)
+            .setPositiveButton(R.string.go) { _, _ ->
+                val m = Regex("^\\s*([A-Za-z]{1,3})\\s*(\\d{1,7})\\s*$").find(input.text.toString()) ?: return@setPositiveButton
+                var col = 0; m.groupValues[1].uppercase().forEach { col = col * 26 + (it - 'A' + 1) }
+                val row = m.groupValues[2].toInt()
+                js("(function(){var g=document.querySelector('.grid table'); if(!g) return; var r=g.rows[$row]; if(!r) return; var c=r.cells[$col]; if(!c) return;" +
+                    "c.scrollIntoView({block:'center',inline:'center'}); c.click();})()")
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun toggleSlideGrid() {
+        val r = rendered ?: return
+        if (slideGrid) { slideGrid = false; go(page); return }
+        slideGrid = true
+        val pal = Palette.of(this)
+        val sb = StringBuilder("<div class=\"thumbs\">")
+        r.pages.forEachIndexed { i, html ->
+            val body = html.substringAfter("<body", "").substringAfter('>').substringBeforeLast("</body>")
+            sb.append("<div class=\"thumb").append(if (i == page) " cur" else "").append("\" onclick=\"FO.slide($i)\"><div class=\"tin\">")
+                .append(body).append("</div><span>").append(i + 1).append("</span></div>")
+        }
+        sb.append("</div>")
+        bottomBar.visibility = View.GONE
+        web?.loadDataWithBaseURL(null, Html.page(pal, sb.toString(), "slides"), "text/html", "utf-8", null)
+    }
+
+    private fun setPresenting(on: Boolean) {
+        if (on == presenting) return
+        presenting = on
+        if (on) {
+            slideGrid = false
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            setFullscreen(true)
+            go(page)
+        } else {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            setFullscreen(false)
+            applyPageState()
+            if ((rendered?.pages?.size ?: 0) > 1) bottomBar.visibility = View.VISIBLE
+        }
+    }
+
+    private fun showNotes() {
+        val n = rendered?.notes?.getOrNull(page)?.takeIf { it.isNotBlank() }
+        MaterialAlertDialogBuilder(this).setTitle(getString(R.string.speaker_notes) + " · " + (page + 1))
+            .setMessage(n ?: getString(R.string.no_notes)).setPositiveButton(R.string.ok, null).show()
+    }
+
+    private fun printDoc() {
+        val pm = getSystemService(android.print.PrintManager::class.java) ?: return
+        val name = item?.name ?: "document"
+        if (pdf != null) {
+            val u = uri ?: return
+            pm.print(name, object : android.print.PrintDocumentAdapter() {
+                override fun onLayout(o: android.print.PrintAttributes?, n: android.print.PrintAttributes, c: android.os.CancellationSignal?, cb: android.print.PrintDocumentAdapter.LayoutResultCallback, e: Bundle?) {
+                    if (c?.isCanceled == true) { cb.onLayoutCancelled(); return }
+                    cb.onLayoutFinished(android.print.PrintDocumentInfo.Builder(name).setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(pdfCount).build(), true)
+                }
+                override fun onWrite(pages: Array<out android.print.PageRange>?, dest: ParcelFileDescriptor, c: android.os.CancellationSignal?, cb: android.print.PrintDocumentAdapter.WriteResultCallback) {
+                    try {
+                        open(u).use { i -> java.io.FileOutputStream(dest.fileDescriptor).use { i.copyTo(it) } }
+                        cb.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                    } catch (t: Throwable) { cb.onWriteFailed(t.message) }
+                }
+            }, null)
+        } else web?.let { pm.print(name, it.createPrintDocumentAdapter(name), null) }
+    }
+
+    /** PDF page thumbnails, rendered small and on demand. */
+    private fun showThumbnails() {
+        val r = pdf ?: return
+        val d = resources.displayMetrics.density
+        val rv = androidx.recyclerview.widget.RecyclerView(this)
+        rv.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 3)
+        rv.setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+        val cache = android.util.LruCache<Int, Bitmap>(60)
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        rv.adapter = object : androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>() {
+            override fun getItemCount() = pdfCount
+            override fun onCreateViewHolder(p: ViewGroup, t: Int): androidx.recyclerview.widget.RecyclerView.ViewHolder {
+                val box = LinearLayout(this@ViewerActivity).apply { orientation = LinearLayout.VERTICAL; setPadding((6 * d).toInt(), (6 * d).toInt(), (6 * d).toInt(), (6 * d).toInt()) }
+                val iv = android.widget.ImageView(this@ViewerActivity).apply { adjustViewBounds = true; setBackgroundColor(Color.WHITE); minimumHeight = (120 * d).toInt() }
+                val tv = TextView(this@ViewerActivity).apply { gravity = android.view.Gravity.CENTER; textSize = 12f; setTextColor(color(R.color.ink_muted)) }
+                box.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); box.addView(tv)
+                return object : androidx.recyclerview.widget.RecyclerView.ViewHolder(box) {}
+            }
+            override fun onBindViewHolder(h: androidx.recyclerview.widget.RecyclerView.ViewHolder, pos: Int) {
+                val box = h.itemView as LinearLayout
+                val iv = box.getChildAt(0) as android.widget.ImageView
+                (box.getChildAt(1) as TextView).text = (pos + 1).toString()
+                box.setBackgroundColor(if (pos == page) color(R.color.green_wash) else Color.TRANSPARENT)
+                box.setOnClickListener { dialog?.dismiss(); showPdfPage(pos) }
+                iv.tag = pos
+                val c = cache.get(pos)
+                if (c != null) { iv.setImageBitmap(c); return }
+                iv.setImageDrawable(null)
+                io.execute {
+                    val bmp = runCatching {
+                        synchronized(r) {
+                            r.openPage(pos).use { p ->
+                                val w = 220; val hgt = (w.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
+                                Bitmap.createBitmap(w, hgt, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(Color.WHITE); p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
+                            }
+                        }
+                    }.getOrNull() ?: return@execute
+                    main.post { cache.put(pos, bmp); if (iv.tag == pos) iv.setImageBitmap(bmp) }
+                }
+            }
+        }
+        rv.scrollToPosition(page)
+        val holder = FrameLayout(this)
+        holder.addView(rv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.62f).toInt()))
+        dialog = MaterialAlertDialogBuilder(this).setTitle(getString(R.string.pages_count, pdfCount)).setView(holder)
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
     override fun onCreate(s: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(s)
@@ -103,6 +339,8 @@ class ViewerActivity : AppCompatActivity() {
         setupFind()
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (presenting) { setPresenting(false); return }
+                if (slideGrid) { toggleSlideGrid(); bottomBar.visibility = if ((rendered?.pages?.size ?: 0) > 1) View.VISIBLE else View.GONE; return }
                 if (fullscreen) { setFullscreen(false); return }
                 if (findBar.visibility == View.VISIBLE) { closeFind(); return }
                 finish()
@@ -236,7 +474,8 @@ class ViewerActivity : AppCompatActivity() {
         val w = WebView(this)
         w.setBackgroundColor(color(R.color.appbase))
         w.settings.apply {
-            javaScriptEnabled = false
+            javaScriptEnabled = jsAllowed
+            textZoom = Prefs.textZoom
             allowFileAccess = false
             allowContentAccess = false
             blockNetworkLoads = true
@@ -247,6 +486,11 @@ class ViewerActivity : AppCompatActivity() {
             useWideViewPort = true
         }
         w.isVerticalScrollBarEnabled = true
+        if (jsAllowed) w.addJavascriptInterface(Bridge(), "FO")
+        w.webViewClient = object : android.webkit.WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest) = true // read-only, offline: never navigate away
+            override fun onPageFinished(v: WebView, url: String?) { if (!slideGrid) applyPageState() }
+        }
         w.setFindListener { active, total, done -> if (done) findCount.text = if (total == 0) getString(R.string.no_matches) else "${active + 1}/$total" }
         content.addView(w, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         web = w
@@ -258,7 +502,7 @@ class ViewerActivity : AppCompatActivity() {
         rendered = r
         r.notice?.let { addNotice(getString(it)) }
         webView()
-        if (kind != Kind.SVG) bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
+        setupToolbar()
         when (r.mode) {
             Rendered.Mode.PAGED -> if (r.pages.size > 1) bottomBar.visibility = View.VISIBLE
             Rendered.Mode.TABS -> if (r.pages.size > 1) buildTabs(r.labels)
@@ -288,6 +532,8 @@ class ViewerActivity : AppCompatActivity() {
         val r = rendered ?: return
         if (i !in r.pages.indices) return
         page = i
+        slideGrid = false
+        if (vmode == VMode.SHEET) findViewById<View>(R.id.cellBar).visibility = View.GONE
         web?.clearMatches()
         if (findBar.visibility == View.VISIBLE) findCount.text = ""
         web?.loadDataWithBaseURL(null, r.pages[i], "text/html", "utf-8", null)
@@ -377,10 +623,8 @@ class ViewerActivity : AppCompatActivity() {
                     v.setBackgroundColor(color(R.color.appbase))
                     v.onSwipe = { dir -> go(page + dir) }
                     bottomBar.visibility = View.VISIBLE
-                    if (pdfTextSupported()) {
-                        bar.action(bar.a1, R.drawable.ic_description, R.string.page_text) { showPageText() }
-                        bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
-                    }
+                    bar.action(bar.a1, R.drawable.ic_grid_view, R.string.thumbnails) { showThumbnails() }
+                    if (pdfTextSupported()) bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
                     val start = if (Prefs.rememberPosition) Prefs.position(u.toString()).coerceIn(0, pdfCount - 1) else 0
                     content.post { showPdfPage(start) }
                 }
@@ -552,20 +796,94 @@ class ViewerActivity : AppCompatActivity() {
     private fun showMore(anchor: View) {
         val f = item ?: return
         val m = android.widget.PopupMenu(this, anchor)
-        m.menu.add(0, 1, 1, R.string.share)
-        m.menu.add(0, 2, 2, R.string.info)
-        if (kind != null) m.menu.add(0, 3, 3, R.string.full_screen)
-        m.menu.add(0, 4, 4, R.string.open_with)
+        val menu = m.menu
+        var order = 0
+        fun add(id: Int, title: Int, checked: Boolean? = null) {
+            val it = menu.add(0, id, order++, title)
+            if (checked != null) { it.isCheckable = true; it.isChecked = checked }
+        }
+        val rendered = rendered
+        val isWeb = rendered != null && pdf == null
+        when {
+            pdf != null -> {
+                add(10, R.string.thumbnails)
+                add(11, R.string.go_to_page)
+                if (pdfTextSupported()) add(12, R.string.page_text)
+            }
+            vmode == VMode.DOC && isWeb -> {
+                add(20, R.string.print_layout, printLayout)
+                if (isNight()) add(21, R.string.light_page, lightPage)
+                add(22, R.string.outline)
+                add(23, R.string.word_count)
+                add(24, R.string.text_size)
+                if ((rendered?.pages?.size ?: 0) > 1) add(11, R.string.go_to_page)
+            }
+            vmode == VMode.SHEET && isWeb -> {
+                add(30, R.string.gridlines, gridlines)
+                add(31, R.string.go_to_cell)
+                add(32, R.string.zoom_in); add(33, R.string.zoom_out)
+            }
+            vmode == VMode.SLIDE && isWeb -> {
+                add(40, R.string.present)
+                add(41, R.string.slide_grid)
+                add(42, R.string.speaker_notes)
+                add(43, R.string.find)
+                if (isNight()) add(21, R.string.light_page, lightPage)
+                add(11, R.string.go_to_page)
+            }
+            vmode == VMode.CODE && isWeb -> {
+                add(50, R.string.word_wrap, Prefs.wrapText)
+                add(51, R.string.line_numbers, Prefs.lineNumbers)
+                add(23, R.string.word_count)
+                add(24, R.string.text_size)
+            }
+        }
+        add(1, R.string.share)
+        if (pdf != null || isWeb) add(5, R.string.print)
+        add(2, R.string.info)
+        if (kind != null) add(3, R.string.full_screen)
+        add(4, R.string.open_with)
         m.setOnMenuItemClickListener {
             when (it.itemId) {
-                1 -> shareFile(this, f.copy(mime = f.mime ?: item?.mime))
+                1 -> shareFile(this, f)
                 2 -> showFileInfo(this, f)
                 3 -> setFullscreen(true)
                 4 -> openWith()
+                5 -> printDoc()
+                10 -> showThumbnails()
+                11 -> askPage()
+                12 -> showPageText()
+                20 -> { printLayout = !printLayout; applyPageState() }
+                21 -> { lightPage = !lightPage; applyPageState() }
+                22 -> showOutline()
+                23 -> showWordCount()
+                24 -> askTextSize()
+                30 -> { gridlines = !gridlines; applyPageState() }
+                31 -> askCell()
+                32 -> web?.zoomIn()
+                33 -> web?.zoomOut()
+                40 -> setPresenting(true)
+                41 -> toggleSlideGrid()
+                42 -> showNotes()
+                43 -> openFind()
+                50 -> { Prefs.wrapText = !Prefs.wrapText; reconvert() }
+                51 -> { Prefs.lineNumbers = !Prefs.lineNumbers; reconvert() }
             }
             true
         }
         m.show()
+    }
+
+    private fun isNight() = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** Re-renders a text file after a view option changed. */
+    private fun reconvert() {
+        val u = uri ?: return; val k = kind ?: return
+        val keep = page
+        io.execute {
+            val r = runCatching { convert(u, k) }.getOrNull() ?: return@execute
+            main.post { if (!destroyed) { rendered = r; go(keep.coerceIn(0, r.pages.size - 1)) } }
+        }
     }
 
     private fun setFullscreen(on: Boolean) {

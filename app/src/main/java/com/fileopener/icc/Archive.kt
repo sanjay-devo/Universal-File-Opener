@@ -100,6 +100,7 @@ object Archive {
             val raw = zip[path]?.let { String(it, Charsets.UTF_8) } ?: continue
             var body = Regex("<body[^>]*>([\\s\\S]*)</body>", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1) ?: raw
             body = body.replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("<(iframe|object|embed|form)\\b[\\s\\S]*?(</\\1>|/>)", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("\\son\\w+=\"[^\"]*\"", RegexOption.IGNORE_CASE), "")
             val dir = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
             body = body.replace(Regex("(<(?:img|image)\\b[^>]*?(?:src|xlink:href)=\")([^\"]+)(\")", RegexOption.IGNORE_CASE)) { m ->

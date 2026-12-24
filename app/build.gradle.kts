@@ -17,8 +17,8 @@ android {
         applicationId = "com.fileopener.icc"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.3"
     }
 
     signingConfigs {

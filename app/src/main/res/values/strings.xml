@@ -117,4 +117,25 @@
     <string name="about">About</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_sub">Works fully offline. No internet, no accounts, no tracking. Files never leave your phone.</string>
+    <string name="outline">Document outline</string>
+    <string name="no_outline">No headings in this document.</string>
+    <string name="go_to_cell">Go to cell</string>
+    <string name="slide_grid">Grid view</string>
+    <string name="present">Present</string>
+    <string name="word_count">Word count</string>
+    <string name="words">Words</string>
+    <string name="characters">Characters</string>
+    <string name="characters_no_spaces">Characters excluding spaces</string>
+    <string name="count_scope">Counted for page %1$d of %2$d.</string>
+    <string name="text_size">Text size</string>
+    <string name="speaker_notes">Speaker notes</string>
+    <string name="no_notes">No speaker notes on this slide.</string>
+    <string name="thumbnails">Page thumbnails</string>
+    <string name="pages_count">%1$d pages</string>
+    <string name="print_layout">Print layout</string>
+    <string name="light_page">View page in light theme</string>
+    <string name="gridlines">Gridlines</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="print">Print</string>
 </resources>

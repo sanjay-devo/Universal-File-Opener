@@ -46,6 +46,10 @@ object Prefs {
         get() = sp.getBoolean("wrap", true)
         set(v) = sp.edit().putBoolean("wrap", v).apply()
 
+    var textZoom: Int
+        get() = sp.getInt("text_zoom", 100)
+        set(v) = sp.edit().putInt("text_zoom", v).apply()
+
     var lineNumbers: Boolean
         get() = sp.getBoolean("line_numbers", false)
         set(v) = sp.edit().putBoolean("line_numbers", v).apply()

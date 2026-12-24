@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.0.3 (versionCode 3) – 2026-12-24
+
+Google Docs / Sheets / Slides / Drive-style **view mode** toolbars (read-only, lightweight, no new libraries).
+
+**Documents** (DOC, DOCX, ODT, RTF, TXT, EPUB)
+- Top bar: Document outline (jump to any heading) and Find.
+- ⋮ menu: Print layout (A4 page view), View page in light theme (dark mode), Word count, Text size, Go to page.
+
+**Spreadsheets** (XLS, XLSX, ODS, CSV)
+- Tap a cell: formula-style cell bar shows the cell reference (e.g. B7) and full value, selectable to copy.
+- Go to cell (A1 style), Gridlines on/off, Zoom in/out, Find. Sheet tabs and frozen headers as before.
+
+**Presentations** (PPT, PPTX, ODP)
+- Grid view of all slides, tap to jump.
+- Present mode: full screen + landscape, tap right to go forward, left to go back, back key exits.
+- Speaker notes (PPTX), Find, Go to slide, light-theme slides in dark mode.
+
+**PDF**
+- Page thumbnails grid, Go to page, Page text, Print.
+
+**Text & code**
+- Word wrap and Line numbers toggles in the viewer, Word count, Text size.
+
+**Everywhere**
+- Print (Android print / Save as PDF), Share, File info, Full screen, Open with.
+- Links inside documents no longer navigate away (offline, read-only).
+
+## 1.0.2
+- Home: category tiles no longer stretch when Recent is empty.
+
 ## 1.0.1 (versionCode 2) – 2026-12-24
 
 **Storage**
