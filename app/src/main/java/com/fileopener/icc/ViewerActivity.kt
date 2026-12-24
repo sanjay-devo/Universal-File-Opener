@@ -73,6 +73,14 @@ class ViewerActivity : AppCompatActivity() {
     private var pdfCount = 0
     private var pdfScale = 1f
     private var pdfBitmap: Bitmap? = null
+    /** Rendered PDF pages kept in memory so turning a page is instant; neighbours are pre-rendered. */
+    private val pdfCache = object : android.util.LruCache<Int, Bitmap>((Runtime.getRuntime().maxMemory() / 5).toInt().coerceAtLeast(24 shl 20)) {
+        override fun sizeOf(key: Int, value: Bitmap) = value.byteCount
+    }
+    private val pdfIo = Executors.newSingleThreadExecutor()
+    private val pdfPending = java.util.Collections.synchronizedSet(HashSet<Int>())
+    private var pdfTargetW = 0
+    private var findToken = 0
     private var matches: List<Pair<Int, List<RectF>>> = emptyList()
     private var matchIdx = -1
     @Volatile private var destroyed = false
@@ -527,16 +535,28 @@ class ViewerActivity : AppCompatActivity() {
         }
     }
 
+    /** Left/right slide when the page changes (next slides in from the right, previous from the left). */
+    private fun slideIn(v: View, dir: Int) {
+        if (dir == 0 || v.width == 0) return
+        v.animate().cancel()
+        v.translationX = dir * v.width * 0.6f
+        v.alpha = 0.4f
+        v.animate().translationX(0f).alpha(1f).setDuration(170)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+    }
+
     private fun go(i: Int) {
         if (pdf != null) { showPdfPage(i); return }
         val r = rendered ?: return
         if (i !in r.pages.indices) return
+        val dir = if (i > page) 1 else if (i < page) -1 else 0
         page = i
         slideGrid = false
         if (vmode == VMode.SHEET) findViewById<View>(R.id.cellBar).visibility = View.GONE
         web?.clearMatches()
         if (findBar.visibility == View.VISIBLE) findCount.text = ""
         web?.loadDataWithBaseURL(null, r.pages[i], "text/html", "utf-8", null)
+        web?.let { slideIn(it, dir) }
         pageLabel.text = "${i + 1} / ${r.pages.size}"
         findViewById<View>(R.id.btnPrev).isEnabled = i > 0
         findViewById<View>(R.id.btnNext).isEnabled = i < r.pages.size - 1
@@ -658,37 +678,57 @@ class ViewerActivity : AppCompatActivity() {
 
     private fun showPdfPage(i: Int) {
         if (i !in 0 until pdfCount) return
+        val dir = if (i > page) 1 else if (i < page) -1 else 0
         page = i
         pageLabel.text = "${i + 1} / $pdfCount"
         findViewById<View>(R.id.btnPrev).isEnabled = i > 0
         findViewById<View>(R.id.btnNext).isEnabled = i < pdfCount - 1
-        val targetW = min(2480, (content.width.coerceAtLeast(720) * 2))
-        io.execute {
-            val r = pdf ?: return@execute
-            val bmp = try {
-                synchronized(r) {
-                    r.openPage(i).use { p ->
-                        var scale = targetW.toFloat() / p.width
-                        if (p.width * scale * p.height * scale > 14_000_000) scale = kotlin.math.sqrt(14_000_000f / (p.width * p.height))
-                        val b = Bitmap.createBitmap((p.width * scale).toInt().coerceAtLeast(1), (p.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                        b.eraseColor(Color.WHITE)
-                        p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        pdfScale = scale
-                        b
-                    }
-                }
-            } catch (t: Throwable) { null }
+        if (pdfTargetW == 0) pdfTargetW = min(1800, (content.width.coerceAtLeast(720) * 3 / 2))
+        val cached = pdfCache.get(i)
+        if (cached != null && !cached.isRecycled) { displayPdf(cached, dir); prefetchPdf(i); return }
+        pdfIo.execute {
+            val bmp = renderPdfPage(i)
             main.post {
-                if (destroyed || page != i) { bmp?.recycle(); return@post }
-                if (bmp == null) return@post
-                val v = imageView()
-                val old = pdfBitmap
-                v.setImageBitmap(bmp)
-                pdfBitmap = bmp
-                old?.takeIf { it != bmp }?.recycle()
-                applyHighlights()
+                if (destroyed) return@post
+                if (bmp != null && page == i) displayPdf(bmp, dir)
+                prefetchPdf(i)
             }
         }
+    }
+
+    /** Renders one page (worker thread). Results go into the cache. */
+    private fun renderPdfPage(i: Int): Bitmap? {
+        pdfCache.get(i)?.let { if (!it.isRecycled) return it }
+        val r = pdf ?: return null
+        return try {
+            synchronized(r) {
+                r.openPage(i).use { p ->
+                    var scale = pdfTargetW.toFloat() / p.width
+                    if (p.width * scale * p.height * scale > 6_000_000) scale = kotlin.math.sqrt(6_000_000f / (p.width * p.height))
+                    val b = Bitmap.createBitmap((p.width * scale).toInt().coerceAtLeast(1), (p.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    b.eraseColor(Color.WHITE)
+                    p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    pdfScale = scale
+                    b
+                }
+            }.also { pdfCache.put(i, it) }
+        } catch (t: Throwable) { null }
+    }
+
+    /** Pre-renders the next and previous pages in the background. */
+    private fun prefetchPdf(i: Int) {
+        for (k in intArrayOf(i + 1, i - 1, i + 2)) {
+            if (k !in 0 until pdfCount || pdfCache.get(k) != null || !pdfPending.add(k)) continue
+            pdfIo.execute { try { if (!destroyed && kotlin.math.abs(k - page) <= 2) renderPdfPage(k) } finally { pdfPending.remove(k) } }
+        }
+    }
+
+    private fun displayPdf(bmp: Bitmap, dir: Int) {
+        val v = imageView()
+        v.setImageBitmap(bmp)
+        pdfBitmap = bmp
+        applyHighlights()
+        slideIn(v, dir)
     }
 
     private fun applyHighlights() {
@@ -699,15 +739,22 @@ class ViewerActivity : AppCompatActivity() {
     @SuppressLint("NewApi")
     private fun pdfSearch(q: String) {
         val r = pdf ?: return
-        findCount.text = "…"
-        io.execute {
+        val t = ++findToken
+        if (matches.isEmpty()) findCount.text = "…"
+        pdfIo.execute {
+            if (t != findToken) return@execute
             val found = ArrayList<Pair<Int, List<RectF>>>()
             try {
-                synchronized(r) {
-                    for (i in 0 until pdfCount) r.openPage(i).use { p -> p.searchText(q).forEach { found += i to it.bounds } }
+                // Current page first so the first hit shows instantly, then the rest.
+                val order = (page until pdfCount) + (0 until page)
+                for (i in order) {
+                    if (t != findToken) return@execute
+                    synchronized(r) { r.openPage(i).use { p -> p.searchText(q).forEach { found += i to it.bounds } } }
                 }
             } catch (_: Throwable) { }
+            found.sortBy { it.first }
             main.post {
+                if (t != findToken || destroyed) return@post
                 matches = found
                 matchIdx = found.indexOfFirst { it.first >= page }.let { if (it < 0 && found.isNotEmpty()) 0 else it }
                 updatePdfMatch()
@@ -746,8 +793,22 @@ class ViewerActivity : AppCompatActivity() {
     // ---------- Find ----------
     private fun setupFind() {
         findText.setOnEditorActionListener { _, a, e ->
-            if (a == EditorInfo.IME_ACTION_SEARCH || e?.keyCode == KeyEvent.KEYCODE_ENTER) { runFind(); true } else false
+            if (a == EditorInfo.IME_ACTION_SEARCH || e?.keyCode == KeyEvent.KEYCODE_ENTER) { step(true); true } else false
         }
+        // Search as you type: every character updates the matches, no need to press Search.
+        findText.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (findBar.visibility != View.VISIBLE) return
+                val q = s?.toString()?.trim().orEmpty()
+                if (q.isEmpty()) {
+                    findToken++
+                    web?.clearMatches(); findCount.text = ""
+                    matches = emptyList(); matchIdx = -1; applyHighlights()
+                } else runFind(hideKeyboard = false)
+            }
+        })
         findViewById<View>(R.id.findNext).setOnClickListener { step(true) }
         findViewById<View>(R.id.findPrev).setOnClickListener { step(false) }
         findViewById<View>(R.id.findClose).setOnClickListener { closeFind() }
@@ -767,10 +828,10 @@ class ViewerActivity : AppCompatActivity() {
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(findText.windowToken, 0)
     }
 
-    private fun runFind() {
+    private fun runFind(hideKeyboard: Boolean = false) {
         val q = findText.text.toString().trim()
         if (q.isEmpty()) return
-        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(findText.windowToken, 0)
+        if (hideKeyboard) getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(findText.windowToken, 0)
         if (pdf != null) pdfSearch(q) else web?.findAllAsync(q)
     }
 
@@ -943,6 +1004,8 @@ class ViewerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         destroyed = true
+        findToken++
+        pdfIo.shutdownNow()
         super.onDestroy()
         web?.destroy()
         io.execute {

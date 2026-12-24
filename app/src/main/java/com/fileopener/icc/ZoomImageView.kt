@@ -67,7 +67,7 @@ class ZoomImageView @JvmOverloads constructor(c: Context, a: AttributeSet? = nul
 
     override fun setImageDrawable(d: Drawable?) {
         super.setImageDrawable(d)
-        post { fit() }
+        if (width > 0) fit() else post { fit() }
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
