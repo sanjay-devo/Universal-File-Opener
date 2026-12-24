@@ -1,7 +1,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/appbase">
     <include layout="@layout/view_topbar"/>
-    <LinearLayout android:id="@+id/findBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/canvas" android:orientation="horizontal"
+    <LinearLayout android:id="@+id/findBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/appbase" android:orientation="horizontal"
         android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="4dp" android:paddingBottom="8dp" android:visibility="gone">
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:background="@drawable/bg_search" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="8dp">
             <EditText android:id="@+id/findText" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:background="@null" android:hint="@string/find"
@@ -12,7 +12,7 @@
         <ImageButton android:id="@+id/findNext" style="@style/IconBtn" android:src="@drawable/ic_navigate_next" android:contentDescription="@string/next"/>
         <ImageButton android:id="@+id/findClose" style="@style/IconBtn" android:src="@drawable/ic_close" android:contentDescription="@string/clear"/>
     </LinearLayout>
-    <LinearLayout android:id="@+id/cellBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/canvas" android:orientation="horizontal"
+    <LinearLayout android:id="@+id/cellBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/appbase" android:orientation="horizontal"
         android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="8dp" android:visibility="gone">
         <TextView android:id="@+id/cellRef" android:layout_width="wrap_content" android:minWidth="52dp" android:layout_height="32dp" android:gravity="center" android:background="@drawable/bg_chip"
             android:textColor="@color/ink" android:textSize="13sp" android:fontFamily="@font/bvp_semibold" android:paddingStart="10dp" android:paddingEnd="10dp"/>

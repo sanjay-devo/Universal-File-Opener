@@ -1,7 +1,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/appbase">
     <include layout="@layout/view_topbar"/>
-    <LinearLayout android:id="@+id/searchBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/canvas"
+    <LinearLayout android:id="@+id/searchBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/appbase"
         android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:visibility="gone">
         <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/bg_search" android:gravity="center_vertical"
             android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="4dp">
