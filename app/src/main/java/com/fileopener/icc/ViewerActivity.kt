@@ -486,7 +486,9 @@ class ViewerActivity : AppCompatActivity() {
             textZoom = Prefs.textZoom
             allowFileAccess = false
             allowContentAccess = false
-            blockNetworkLoads = true
+            blockNetworkLoads = false // online images, fonts and styles in HTML / Markdown / docs load when there is internet
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            domStorageEnabled = jsAllowed
             builtInZoomControls = true
             displayZoomControls = false
             setSupportZoom(true)
@@ -496,7 +498,12 @@ class ViewerActivity : AppCompatActivity() {
         w.isVerticalScrollBarEnabled = true
         if (jsAllowed) w.addJavascriptInterface(Bridge(), "FO")
         w.webViewClient = object : android.webkit.WebViewClient() {
-            override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest) = true // read-only, offline: never navigate away
+            // Links: in-page anchors scroll; web, mail, phone and map links open in the right app.
+            override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest): Boolean {
+                val u = req.url
+                if (u.fragment != null && (u.scheme == null || u.scheme == "about" || u.scheme == "data")) return false
+                openLink(u); return true
+            }
             override fun onPageFinished(v: WebView, url: String?) { if (!slideGrid) applyPageState() }
         }
         w.setFindListener { active, total, done -> if (done) findCount.text = if (total == 0) getString(R.string.no_matches) else "${active + 1}/$total" }
@@ -539,9 +546,9 @@ class ViewerActivity : AppCompatActivity() {
     private fun slideIn(v: View, dir: Int) {
         if (dir == 0 || v.width == 0) return
         v.animate().cancel()
-        v.translationX = dir * v.width * 0.6f
-        v.alpha = 0.4f
-        v.animate().translationX(0f).alpha(1f).setDuration(170)
+        v.translationX = dir * v.width * 0.9f
+        v.alpha = 0.5f
+        v.animate().translationX(0f).alpha(1f).setDuration(200)
             .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
     }
 
@@ -642,6 +649,11 @@ class ViewerActivity : AppCompatActivity() {
                     val v = imageView()
                     v.setBackgroundColor(color(R.color.appbase))
                     v.onSwipe = { dir -> go(page + dir) }
+                    v.canSwipe = { dir -> (page + dir) in 0 until pdfCount }
+                    if (pdfTextSupported()) {
+                        v.onTapAt = { x, y -> pdfTap(x, y) }
+                        v.onLongPressAt = { x, y -> pdfLongPress(x, y) }
+                    }
                     bottomBar.visibility = View.VISIBLE
                     bar.action(bar.a1, R.drawable.ic_grid_view, R.string.thumbnails) { showThumbnails() }
                     if (pdfTextSupported()) bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
@@ -672,6 +684,104 @@ class ViewerActivity : AppCompatActivity() {
             .setNegativeButton(R.string.cancel) { _, _ -> fail(R.string.pdf_locked_sub) }
             .show()
     }
+
+    // ---------- PDF links and text selection ----------
+    private class PdfLinks(val urls: List<Pair<List<RectF>, Uri>>, val gotos: List<Pair<List<RectF>, Int>>, val texts: List<Pair<List<RectF>, String>>)
+    private val pdfInfo = java.util.concurrent.ConcurrentHashMap<Int, PdfLinks>()
+    private var selectionMode: android.view.ActionMode? = null
+    private var selectedText = ""
+
+    /** Reads links and text blocks of a page once (worker thread), in page points. */
+    @SuppressLint("NewApi")
+    private fun pdfInfoFor(i: Int): PdfLinks? {
+        pdfInfo[i]?.let { return it }
+        val r = pdf ?: return null
+        return try {
+            synchronized(r) {
+                r.openPage(i).use { p ->
+                    PdfLinks(
+                        p.linkContents.mapNotNull { l -> l.uri?.let { u -> l.bounds to u } },
+                        p.gotoLinks.map { g -> g.bounds to g.destination.pageNumber },
+                        p.textContents.map { t -> t.bounds to t.text }
+                    )
+                }
+            }.also { pdfInfo[i] = it }
+        } catch (_: Throwable) { null }
+    }
+
+    private fun hit(rects: List<RectF>, x: Float, y: Float, pad: Float = 0f) = rects.any { r ->
+        x >= r.left * pdfScale - pad && x <= r.right * pdfScale + pad && y >= r.top * pdfScale - pad && y <= r.bottom * pdfScale + pad }
+
+    private fun pdfTap(x: Float, y: Float): Boolean {
+        if (selectionMode != null) { clearPdfSelection(); return true }
+        val info = pdfInfo[page] ?: run { pdfIo.execute { pdfInfoFor(page) }; return false }
+        val pad = 6 * resources.displayMetrics.density
+        info.urls.firstOrNull { hit(it.first, x, y, pad) }?.let { openLink(it.second); return true }
+        info.gotos.firstOrNull { hit(it.first, x, y, pad) }?.let { go(it.second.coerceIn(0, pdfCount - 1)); return true }
+        return false
+    }
+
+    private fun pdfLongPress(x: Float, y: Float) {
+        val i = page
+        pdfIo.execute {
+            val info = pdfInfoFor(i) ?: return@execute
+            main.post {
+                if (destroyed || page != i) return@post
+                val block = info.texts.firstOrNull { hit(it.first, x, y, 4 * resources.displayMetrics.density) }
+                    ?: info.texts.minByOrNull { b -> b.first.minOf { r -> kotlin.math.abs((r.centerY() * pdfScale) - y) + kotlin.math.abs((r.centerX() * pdfScale) - x) / 4 } }
+                if (block == null || block.second.isBlank()) { toast(R.string.no_text); return@post }
+                // Narrow to the line under the finger when the block spans many lines.
+                val line = block.first.firstOrNull { hit(listOf(it), x, y, 4 * resources.displayMetrics.density) }
+                selectPdf(block.first, block.second, line)
+            }
+        }
+    }
+
+    private fun selectPdf(rects: List<RectF>, text: String, focus: RectF?) {
+        val v = image ?: return
+        selectedText = text
+        v.selection = rects.map { RectF(it.left * pdfScale, it.top * pdfScale, it.right * pdfScale, it.bottom * pdfScale) }
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        val area = (focus ?: rects.first()).let { RectF(it.left * pdfScale, it.top * pdfScale, it.right * pdfScale, it.bottom * pdfScale) }
+        selectionMode?.finish()
+        selectionMode = v.startActionMode(object : android.view.ActionMode.Callback2() {
+            override fun onCreateActionMode(m: android.view.ActionMode, menu: android.view.Menu): Boolean {
+                menu.add(0, 1, 0, R.string.copy); menu.add(0, 2, 1, R.string.select_all)
+                menu.add(0, 3, 2, R.string.share); menu.add(0, 4, 3, R.string.web_search)
+                return true
+            }
+            override fun onPrepareActionMode(m: android.view.ActionMode, menu: android.view.Menu) = false
+            override fun onActionItemClicked(m: android.view.ActionMode, item: android.view.MenuItem): Boolean {
+                when (item.itemId) {
+                    1 -> { getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("text", selectedText)); toast(R.string.copied); m.finish() }
+                    2 -> { val info = pdfInfo[page] ?: return true
+                        selectedText = info.texts.joinToString("\n") { it.second }
+                        v.selection = info.texts.flatMap { it.first }.map { RectF(it.left * pdfScale, it.top * pdfScale, it.right * pdfScale, it.bottom * pdfScale) }
+                        m.invalidateContentRect() }
+                    3 -> { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, selectedText), null)); m.finish() }
+                    4 -> { runCatching { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, selectedText.take(400))) }
+                            .onFailure { openLink(Uri.parse("https://www.google.com/search?q=" + Uri.encode(selectedText.take(400)))) }; m.finish() }
+                }
+                return true
+            }
+            override fun onDestroyActionMode(m: android.view.ActionMode) { selectionMode = null; v.selection = emptyList() }
+            override fun onGetContentRect(m: android.view.ActionMode, view: View, out: android.graphics.Rect) {
+                v.toScreen(area).roundOut(out)
+            }
+        }, android.view.ActionMode.TYPE_FLOATING)
+    }
+
+    private fun clearPdfSelection() { selectionMode?.finish(); image?.selection = emptyList() }
+
+    /** Opens a web, mail, phone or other link in the app that handles it. */
+    private fun openLink(u: Uri) {
+        val scheme = u.scheme?.lowercase() ?: return
+        if (scheme == "javascript" || scheme == "file" || scheme == "content") return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) }
+            .onFailure { toast(R.string.no_app) }
+    }
+
+    private fun toast(id: Int) = android.widget.Toast.makeText(this, id, android.widget.Toast.LENGTH_SHORT).show()
 
     private fun pdfTextSupported(): Boolean =
         Build.VERSION.SDK_INT >= 35 || (Build.VERSION.SDK_INT >= 30 && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13)
@@ -724,6 +834,8 @@ class ViewerActivity : AppCompatActivity() {
     }
 
     private fun displayPdf(bmp: Bitmap, dir: Int) {
+        if (selectionMode != null) clearPdfSelection()
+        if (pdfTextSupported()) { val i = page; pdfIo.execute { pdfInfoFor(i) } }
         val v = imageView()
         v.setImageBitmap(bmp)
         pdfBitmap = bmp
