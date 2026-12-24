@@ -4,6 +4,6 @@
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/nav" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:background="@drawable/bg_bar" app:itemIconTint="@color/nav_item" app:itemTextColor="@color/nav_item"
-        app:itemActiveIndicatorStyle="@null" app:labelVisibilityMode="labeled" app:menu="@menu/nav"
+        app:itemActiveIndicatorStyle="@style/NavIndicator" app:itemRippleColor="@color/nav_ripple" app:labelVisibilityMode="labeled" app:menu="@menu/nav"
         app:itemTextAppearanceActive="@style/NavText" app:itemTextAppearanceInactive="@style/NavText"/>
 </LinearLayout>

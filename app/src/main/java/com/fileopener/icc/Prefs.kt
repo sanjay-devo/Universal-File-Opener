@@ -30,6 +30,11 @@ object Prefs {
         set(v) = sp.edit().putInt("theme", v).apply()
 
     /** 0 name A-Z, 1 newest, 2 largest, 3 name Z-A, 4 oldest, 5 smallest, 6 type */
+    /** Sort for the all-files list in Browse; newest first by default, like a file manager's Recent. */
+    var allSort: Int
+        get() = sp.getInt("all_sort", 1)
+        set(v) = sp.edit().putInt("all_sort", v).apply()
+
     var sort: Int
         get() = sp.getInt("sort", 0)
         set(v) = sp.edit().putInt("sort", v).apply()

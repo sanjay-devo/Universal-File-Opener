@@ -3,13 +3,15 @@
     <include layout="@layout/view_topbar"/>
     <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small" android:textColor="@color/ink_body" android:fontFamily="@font/bvp_semibold"
-                android:text="@string/theme" android:layout_marginStart="4dp" android:layout_marginBottom="8dp"/>
-            <RadioGroup android:id="@+id/themeGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_card" android:padding="4dp">
-                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeSystem" android:layout_width="match_parent" android:layout_height="52dp" android:text="@string/theme_system" android:textSize="14sp" android:textColor="@color/ink" app:buttonTint="@color/green" android:layoutDirection="rtl" android:textAlignment="viewStart" android:paddingStart="12dp"/>
-                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeLight" android:layout_width="match_parent" android:layout_height="52dp" android:text="@string/theme_light" android:textSize="14sp" android:textColor="@color/ink" app:buttonTint="@color/green" android:layoutDirection="rtl" android:textAlignment="viewStart" android:paddingStart="12dp"/>
-                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeDark" android:layout_width="match_parent" android:layout_height="52dp" android:text="@string/theme_dark" android:textSize="14sp" android:textColor="@color/ink" app:buttonTint="@color/green" android:layoutDirection="rtl" android:textAlignment="viewStart" android:paddingStart="12dp"/>
-            </RadioGroup>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/themeBox"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/theme" app:boxBackgroundColor="@color/canvas" app:boxStrokeColor="@color/green" app:hintTextColor="@color/green"
+                app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp" app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp">
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/themeField"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none"
+                    android:textSize="14sp" android:textColor="@color/ink" android:fontFamily="@font/bvp_semibold"/>
+            </com.google.android.material.textfield.TextInputLayout>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small" android:textColor="@color/ink_body" android:fontFamily="@font/bvp_semibold"
                 android:text="@string/folders" android:layout_marginStart="4dp" android:layout_marginTop="20dp" android:layout_marginBottom="8dp"/>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card">

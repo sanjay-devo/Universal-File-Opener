@@ -7,10 +7,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import java.io.File
 
 class SettingsFragment : Fragment() {
@@ -23,11 +23,13 @@ class SettingsFragment : Fragment() {
         val bar = TopBar(v)
         bar.title.setText(R.string.settings)
         bar.backTo(requireActivity())
-        val g = v.findViewById<RadioGroup>(R.id.themeGroup)
-        g.check(when (Prefs.theme) { 1 -> R.id.themeLight; 2 -> R.id.themeDark; else -> R.id.themeSystem })
-        g.setOnCheckedChangeListener { _, id ->
-            val m = when (id) { R.id.themeLight -> 1; R.id.themeDark -> 2; else -> 0 }
-            if (m != Prefs.theme) { Prefs.theme = m; App.applyTheme(m) }
+        // Theme as a dropdown: System default / Light / Dark (stored 0 / 1 / 2).
+        val names = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark))
+        val field = v.findViewById<MaterialAutoCompleteTextView>(R.id.themeField)
+        field.setSimpleItems(names)
+        field.setText(names[Prefs.theme.coerceIn(0, 2)], false)
+        field.setOnItemClickListener { _, _, pos, _ ->
+            if (pos != Prefs.theme) { Prefs.theme = pos; App.applyTheme(pos) }
         }
         v.findViewById<View>(R.id.addFolder).setOnClickListener { (activity as MainActivity).pickFolder() }
         v.findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)

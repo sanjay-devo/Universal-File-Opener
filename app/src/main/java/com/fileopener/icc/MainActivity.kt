@@ -42,8 +42,21 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        findViewById<android.view.View>(R.id.root).applySystemInsets()
+        val root = findViewById<android.view.View>(R.id.root)
+        // Top inset on the root; the bottom bar pads itself for the navigation bar so its background
+        // runs edge to edge under the gesture handle (no cut-off band). Keyboard still lifts content.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins ->
+            val bars = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            val ime = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, if (ime.bottom > bars.bottom) ime.bottom - bars.bottom else 0)
+            ins
+        }
         nav = findViewById(R.id.nav)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(nav) { v, ins ->
+            val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+            v.setPadding(v.paddingLeft, 0, v.paddingRight, b)
+            ins
+        }
         nav.setOnItemSelectedListener { show(tags[it.itemId] ?: "home"); true }
         nav.setOnItemReselectedListener {
             if (isSettingsShown()) show(tags[it.itemId] ?: "home")

@@ -84,17 +84,17 @@ fun openViewer(a: Context, f: FileItem) {
         .putExtra(ViewerActivity.EXTRA_MIME, f.mime))
 }
 
-fun showSortMenu(anchor: View, onChange: () -> Unit) {
+fun showSortMenu(anchor: View, current: Int = Prefs.sort, save: (Int) -> Unit = { Prefs.sort = it }, onChange: () -> Unit) {
     val m = PopupMenu(anchor.context, anchor)
     // ids keep the stored values of 1.0.0 (0 name, 1 date, 2 size) stable
     val order = listOf(0 to R.string.sort_name_az, 3 to R.string.sort_name_za, 1 to R.string.sort_newest, 4 to R.string.sort_oldest,
         2 to R.string.sort_largest, 5 to R.string.sort_smallest, 6 to R.string.sort_type)
     order.forEachIndexed { pos, (id, s) ->
         m.menu.add(0, id, pos, s).isCheckable = true
-        if (Prefs.sort == id) m.menu.findItem(id).isChecked = true
+        if (current == id) m.menu.findItem(id).isChecked = true
     }
     m.menu.setGroupCheckable(0, true, true)
-    m.setOnMenuItemClickListener { Prefs.sort = it.itemId; onChange(); true }
+    m.setOnMenuItemClickListener { save(it.itemId); onChange(); true }
     m.show()
 }
 

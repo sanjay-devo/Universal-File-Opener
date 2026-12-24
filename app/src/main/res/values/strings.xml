@@ -138,4 +138,11 @@
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
     <string name="print">Print</string>
+    <string name="folders_view">Folders</string>
+    <string name="all_files">All files</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="section_count">%1$s  |  %2$d items</string>
+    <string name="scanning_files">Finding your files…</string>
+    <string name="no_files">No files found</string>
 </resources>

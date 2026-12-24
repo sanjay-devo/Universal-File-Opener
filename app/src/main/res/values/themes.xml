@@ -62,9 +62,15 @@
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
         <item name="android:padding">12dp</item>
-        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:background">@drawable/bg_icon_ripple</item>
         <item name="android:scaleType">centerInside</item>
         <item name="tint">@color/ink</item>
+    </style>
+    <!-- Bottom bar: touch feedback stays inside a small pill around the icon instead of a huge circle. -->
+    <style name="NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:width">56dp</item>
+        <item name="android:height">32dp</item>
+        <item name="android:color">@android:color/transparent</item>
     </style>
     <style name="NavText" parent="TextAppearance.Material3.LabelMedium"><item name="android:fontFamily">@font/bvp_semibold</item><item name="android:textSize">12sp</item></style>
 </resources>
