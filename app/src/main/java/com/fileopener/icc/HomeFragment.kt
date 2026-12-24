@@ -45,7 +45,8 @@ class HomeFragment : Fragment() {
             t.findViewById<TextView>(R.id.label).setText(cat.label)
             counts[cat] = t.findViewById(R.id.count)
             t.layoutParams = GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply {
-                width = 0; setMargins(gap, gap, gap, gap)
+                // fixed tile height: without it rows stretch to fill the screen when Recent is empty
+                width = 0; height = (resources.displayMetrics.density * 92).toInt(); setMargins(gap, gap, gap, gap)
             }
             t.setOnClickListener {
                 startActivity(Intent(requireContext(), ListActivity::class.java).putExtra(ListActivity.EXTRA_CATEGORY, cat.name))
