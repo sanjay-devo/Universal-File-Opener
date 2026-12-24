@@ -4,7 +4,7 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 
-enum class Category(@StringRes val label: Int, @DrawableRes val icon: Int, @ColorRes val bg: Int, @ColorRes val fg: Int) {
+enum class Category(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, @param:ColorRes val bg: Int, @param:ColorRes val fg: Int) {
     IMAGE(R.string.cat_images, R.drawable.ic_image, R.color.t_image_bg, R.color.t_image),
     PDF(R.string.cat_pdf, R.drawable.ic_picture_as_pdf, R.color.t_pdf_bg, R.color.t_pdf),
     DOC(R.string.cat_docs, R.drawable.ic_description, R.color.t_doc_bg, R.color.t_doc),
