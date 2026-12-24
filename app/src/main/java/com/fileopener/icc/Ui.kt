@@ -3,7 +3,11 @@ package com.fileopener.icc
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.res.ColorStateList
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.text.format.DateFormat
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +21,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Date
 import java.util.Locale
 
@@ -81,19 +86,68 @@ fun openViewer(a: Context, f: FileItem) {
 
 fun showSortMenu(anchor: View, onChange: () -> Unit) {
     val m = PopupMenu(anchor.context, anchor)
-    listOf(R.string.sort_name, R.string.sort_date, R.string.sort_size).forEachIndexed { i, s ->
-        m.menu.add(0, i, i, s).isCheckable = true
-        if (Prefs.sort == i) m.menu.findItem(i).isChecked = true
+    // ids keep the stored values of 1.0.0 (0 name, 1 date, 2 size) stable
+    val order = listOf(0 to R.string.sort_name_az, 3 to R.string.sort_name_za, 1 to R.string.sort_newest, 4 to R.string.sort_oldest,
+        2 to R.string.sort_largest, 5 to R.string.sort_smallest, 6 to R.string.sort_type)
+    order.forEachIndexed { pos, (id, s) ->
+        m.menu.add(0, id, pos, s).isCheckable = true
+        if (Prefs.sort == id) m.menu.findItem(id).isChecked = true
     }
     m.menu.setGroupCheckable(0, true, true)
     m.setOnMenuItemClickListener { Prefs.sort = it.itemId; onChange(); true }
     m.show()
 }
 
+fun showFileInfo(a: Context, f: FileItem) {
+    val u = Uri.parse(f.uri)
+    val ext = Kind.ext(f.name).uppercase()
+    val location = when (u.scheme) {
+        "file" -> u.path?.substringBeforeLast('/')
+        else -> runCatching { DocumentsContract.getDocumentId(u).substringAfter(':').substringBeforeLast('/', "") }.getOrNull()?.let { "/$it" }
+    }
+    val rows = listOf(
+        R.string.name to f.name,
+        R.string.format to (ext.ifEmpty { a.getString(R.string.unknown) }),
+        R.string.type to a.getString(f.category.label),
+        R.string.mime to (f.mime ?: a.getString(R.string.unknown)),
+        R.string.size to (if (f.size > 0) "${formatSize(f.size)} (${String.format(Locale.US, "%,d", f.size)} B)" else a.getString(R.string.unknown)),
+        R.string.modified to formatDate(a, f.modified).ifEmpty { a.getString(R.string.unknown) },
+        R.string.location to (location?.ifEmpty { null } ?: a.getString(R.string.unknown))
+    )
+    val msg = rows.joinToString("\n\n") { (k, v) -> a.getString(k) + ": " + v }
+    MaterialAlertDialogBuilder(a).setTitle(R.string.info).setMessage(msg)
+        .setPositiveButton(R.string.ok, null)
+        .setNeutralButton(R.string.copy_name) { _, _ ->
+            a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("name", f.name))
+        }
+        .setNegativeButton(R.string.share) { _, _ -> shareFile(a, f) }
+        .show()
+}
+
+/** Overflow menu for a file row: open, share, info and (optionally) remove from recents. */
+fun showFileMenu(anchor: View, f: FileItem, onRemove: (() -> Unit)?) {
+    val c = anchor.context
+    val m = PopupMenu(c, anchor)
+    m.menu.add(0, 1, 1, R.string.open)
+    m.menu.add(0, 2, 2, R.string.share)
+    m.menu.add(0, 3, 3, R.string.info)
+    if (onRemove != null) m.menu.add(0, 4, 4, R.string.remove_recent)
+    m.setOnMenuItemClickListener {
+        when (it.itemId) {
+            1 -> openViewer(c, f)
+            2 -> shareFile(c, f)
+            3 -> showFileInfo(c, f)
+            4 -> onRemove?.invoke()
+        }
+        true
+    }
+    m.show()
+}
+
 class FileAdapter(
     private val onClick: (FileItem) -> Unit,
     private val endIcon: Int = 0,
-    private val onEnd: ((FileItem) -> Unit)? = null
+    private val onEnd: ((View, FileItem) -> Unit)? = null
 ) : RecyclerView.Adapter<FileAdapter.VH>() {
     var items: List<FileItem> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
@@ -113,7 +167,10 @@ class FileAdapter(
         if (endIcon != 0 && !f.isDir) {
             end.visibility = View.VISIBLE
             end.setImageResource(endIcon)
-            end.setOnClickListener { onEnd?.invoke(f) }
+            end.isClickable = true
+            end.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            end.contentDescription = h.itemView.context.getString(R.string.more)
+            end.setOnClickListener { v -> onEnd?.invoke(v, f) }
         } else if (f.isDir) {
             end.visibility = View.VISIBLE
             end.setImageResource(R.drawable.ic_chevron_right)

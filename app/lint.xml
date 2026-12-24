@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Icon checks need AWT, which crashes on some headless build machines. -->
+    <issue id="IconDuplicatesConfig" severity="ignore"/>
+    <issue id="IconDuplicates" severity="ignore"/>
+    <issue id="IconColors" severity="ignore"/>
+    <issue id="IconDensities" severity="ignore"/>
+    <issue id="IconDipSize" severity="ignore"/>
+    <issue id="IconExpectedSize" severity="ignore"/>
+    <issue id="IconExtension" severity="ignore"/>
+    <issue id="IconLauncherShape" severity="ignore"/>
+    <issue id="IconLocation" severity="ignore"/>
+    <issue id="IconMissingDensityFolder" severity="ignore"/>
+    <issue id="IconMixedNinePatch" severity="ignore"/>
+    <issue id="IconNoDpi" severity="ignore"/>
+    <issue id="IconXmlAndPng" severity="ignore"/>
+    <issue id="GifUsage" severity="ignore"/>
+    <issue id="NotificationIconCompatibility" severity="ignore"/>
+</lint>

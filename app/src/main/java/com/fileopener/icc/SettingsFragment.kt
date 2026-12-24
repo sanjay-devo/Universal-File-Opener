@@ -1,6 +1,7 @@
 package com.fileopener.icc
 
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,12 +10,19 @@ import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import com.google.android.material.materialswitch.MaterialSwitch
+import java.io.File
 
 class SettingsFragment : Fragment() {
+    private var accessRow: TextView? = null
+    private var cacheRow: TextView? = null
+
     override fun onCreateView(i: LayoutInflater, c: ViewGroup?, s: Bundle?): View = i.inflate(R.layout.fragment_settings, c, false)
 
     override fun onViewCreated(v: View, s: Bundle?) {
-        TopBar(v).title.setText(R.string.settings)
+        val bar = TopBar(v)
+        bar.title.setText(R.string.settings)
+        bar.backTo(requireActivity())
         val g = v.findViewById<RadioGroup>(R.id.themeGroup)
         g.check(when (Prefs.theme) { 1 -> R.id.themeLight; 2 -> R.id.themeDark; else -> R.id.themeSystem })
         g.setOnCheckedChangeListener { _, id ->
@@ -23,14 +31,97 @@ class SettingsFragment : Fragment() {
         }
         v.findViewById<View>(R.id.addFolder).setOnClickListener { (activity as MainActivity).pickFolder() }
         v.findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
+        buildExtra(v.findViewById(R.id.extra))
         reload()
+    }
+
+    private fun dp(x: Int) = (x * resources.displayMetrics.density).toInt()
+
+    private fun header(parent: LinearLayout, text: Int) {
+        parent.addView(TextView(requireContext(), null, 0, R.style.Small).apply {
+            setText(text); setTextColor(requireContext().color(R.color.ink_body))
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(requireContext(), R.font.bvp_semibold)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(4); topMargin = dp(20); bottomMargin = dp(8)
+        })
+    }
+
+    private fun card(parent: LinearLayout): LinearLayout = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.bg_card)
+        parent.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** A tappable row with a title and a secondary line; returns the secondary TextView. */
+    private fun row(card: LinearLayout, title: Int, sub: String, onClick: (() -> Unit)?): TextView {
+        val r = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56); setPadding(dp(16), dp(10), dp(16), dp(10))
+            if (onClick != null) {
+                val tv = android.util.TypedValue()
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId); setOnClickListener { onClick() }
+            }
+        }
+        r.addView(TextView(requireContext()).apply { setText(title); textSize = 14f; setTextColor(requireContext().color(R.color.ink)) })
+        val s = TextView(requireContext(), null, 0, R.style.Small).apply { text = sub }
+        r.addView(s)
+        card.addView(r)
+        return s
+    }
+
+    private fun toggle(card: LinearLayout, title: Int, value: Boolean, set: (Boolean) -> Unit) {
+        val sw = MaterialSwitch(requireContext()).apply {
+            setText(title); textSize = 14f; setTextColor(requireContext().color(R.color.ink)); isChecked = value
+            minHeight = dp(56); setPadding(dp(16), 0, dp(12), 0)
+            setOnCheckedChangeListener { _, b -> set(b) }
+        }
+        card.addView(sw, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun buildExtra(root: LinearLayout) {
+        header(root, R.string.storage_access)
+        val access = card(root)
+        accessRow = row(access, R.string.all_files_access, "") {
+            val m = activity as MainActivity
+            if (!Perms.has(m)) m.askPermission()
+        }
+
+        header(root, R.string.viewer)
+        val viewer = card(root)
+        toggle(viewer, R.string.remember_position, Prefs.rememberPosition) { Prefs.rememberPosition = it }
+        toggle(viewer, R.string.word_wrap, Prefs.wrapText) { Prefs.wrapText = it }
+        toggle(viewer, R.string.line_numbers, Prefs.lineNumbers) { Prefs.lineNumbers = it }
+
+        header(root, R.string.storage)
+        val st = card(root)
+        row(st, R.string.clear_recent, getString(R.string.clear_recent_sub)) {
+            Prefs.clearRecents()
+            android.widget.Toast.makeText(requireContext(), R.string.done, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        cacheRow = row(st, R.string.clear_cache, "") {
+            requireContext().cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+            updateCache()
+        }
+
+        header(root, R.string.about)
+        val about = card(root)
+        row(about, R.string.app_name, "${getString(R.string.version, BuildConfig.VERSION_NAME)}  ·  ${BuildConfig.APPLICATION_ID}", null)
+        row(about, R.string.privacy, getString(R.string.privacy_sub), null)
+    }
+
+    private fun dirSize(f: File): Long = if (f.isDirectory) f.listFiles()?.sumOf { dirSize(it) } ?: 0 else f.length()
+
+    private fun updateCache() {
+        cacheRow?.text = getString(R.string.cache_used, formatSize(dirSize(requireContext().cacheDir)))
     }
 
     fun reload() {
         val v = view ?: return
+        val ctx = requireContext()
+        accessRow?.setText(if (Perms.has(ctx)) R.string.access_granted else R.string.access_tap)
+        updateCache()
         val list = v.findViewById<LinearLayout>(R.id.folderList)
         list.removeAllViews()
-        val ctx = requireContext()
         Storage.folders(ctx).forEach { tree ->
             val f = Storage.folderRoot(ctx, tree)
             val row = layoutInflater.inflate(R.layout.item_file, list, false)
@@ -44,5 +135,6 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    override fun onResume() { super.onResume(); reload() }
     override fun onHiddenChanged(hidden: Boolean) { if (!hidden) reload() }
 }

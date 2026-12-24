@@ -612,16 +612,56 @@ object Office {
     }
 
     // ---------- Text ----------
-    fun text(raw: String, kind: Kind, pal: Palette, truncated: Boolean): Rendered {
+    fun text(raw: String, kind: Kind, pal: Palette, truncated: Boolean, name: String = "",
+             wrapLines: Boolean = Prefs.wrapText, lineNumbers: Boolean = Prefs.lineNumbers): Rendered {
         val body = when (kind) {
             Kind.JSON -> highlightJson(runCatching {
                 when (val v = JSONTokener(raw.trim()).nextValue()) { is JSONObject -> v.toString(2); is JSONArray -> v.toString(2); else -> raw }
             }.getOrDefault(raw).replace("\\/", "/"))
             Kind.XML, Kind.SVG -> highlightXml(raw)
+            Kind.CODE -> highlightCode(raw, Kind.ext(name))
             else -> Html.esc(raw)
         }
-        val wrap = if (kind == Kind.TXT) "<div class=\"paper\"><pre style=\"font-family:sans-serif;font-size:15px\">$body</pre></div>" else "<div class=\"code\"><pre>$body</pre></div>"
+        if (raw.isEmpty()) return Rendered(listOf(Html.page(pal, "<div class=\"empty\">—</div>", "text")))
+        val ws = if (wrapLines && !lineNumbers) "pre-wrap" else "pre"
+        val font = if (kind == Kind.TXT) "font-family:sans-serif;font-size:15px;" else ""
+        val pre = if (lineNumbers) {
+            val n = raw.count { it == '\n' } + 1
+            val gutter = StringBuilder(n * 5); for (i in 1..n) gutter.append(i).append('\n')
+            "<div style=\"display:flex;overflow-x:auto\"><pre class=\"c\" style=\"white-space:pre;text-align:right;padding-right:12px;margin-right:12px;border-right:1px solid ${pal.border};user-select:none;$font\">$gutter</pre><pre style=\"white-space:pre;$font\">$body</pre></div>"
+        } else "<pre style=\"white-space:$ws;${if (ws == "pre") "overflow-x:auto;" else ""}$font\">$body</pre>"
+        val wrap = if (kind == Kind.TXT) "<div class=\"paper\">$pre</div>" else "<div class=\"code\">$pre</div>"
         return Rendered(listOf(Html.page(pal, wrap, "text")), notice = if (truncated) R.string.too_large else null)
+    }
+
+    private val hashComment = setOf("py", "sh", "yaml", "yml", "ini", "cfg", "conf", "properties", "toml", "rb", "env", "gitignore")
+    private val keywords = setOf(
+        "fun", "val", "var", "class", "object", "interface", "if", "else", "when", "for", "while", "do", "return", "break", "continue",
+        "import", "package", "public", "private", "protected", "internal", "static", "final", "const", "override", "abstract", "open",
+        "new", "this", "super", "null", "true", "false", "try", "catch", "finally", "throw", "throws", "extends", "implements", "enum",
+        "def", "lambda", "from", "as", "in", "is", "not", "and", "or", "None", "True", "False", "self", "pass", "with", "yield", "async", "await",
+        "function", "let", "typeof", "instanceof", "export", "default", "switch", "case", "void", "int", "long", "float", "double", "char",
+        "bool", "boolean", "string", "struct", "impl", "fn", "mut", "pub", "use", "mod", "match", "trait", "where", "type", "func", "go",
+        "select", "insert", "update", "delete", "create", "table", "where", "join", "on", "group", "by", "order", "into", "values",
+        "SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "TABLE", "WHERE", "JOIN", "ON", "GROUP", "BY", "ORDER", "INTO", "VALUES", "FROM", "AS", "AND", "OR", "NOT"
+    )
+
+    /** Lightweight highlighter: comments, strings, numbers and common keywords. */
+    private fun highlightCode(s: String, ext: String): String {
+        if (ext in setOf("md", "markdown", "log", "srt", "vtt", "")) return Html.esc(s)
+        val line = if (ext in hashComment) "#[^\n]*" else if (ext == "sql") "--[^\n]*" else "//[^\n]*"
+        val re = Regex("(/\\*[\\s\\S]*?\\*/|$line)|(\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*')|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Za-z_]\\w*)\\b")
+        val sb = StringBuilder(s.length + s.length / 4); var last = 0
+        for (m in re.findAll(s)) {
+            val g4 = m.groups[4]
+            if (g4 != null && g4.value !in keywords) continue
+            sb.append(Html.esc(s.substring(last, m.range.first)))
+            val cls = when { m.groups[1] != null -> "c"; m.groups[2] != null -> "s"; m.groups[3] != null -> "t"; else -> "k" }
+            sb.append("<span class=\"").append(cls).append("\">").append(Html.esc(m.value)).append("</span>")
+            last = m.range.last + 1
+        }
+        sb.append(Html.esc(s.substring(last)))
+        return sb.toString()
     }
 
     private fun highlightJson(s: String): String {

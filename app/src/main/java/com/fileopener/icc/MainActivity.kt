@@ -12,13 +12,13 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
     private lateinit var nav: BottomNavigationView
-    private val tags = mapOf(R.id.nav_home to "home", R.id.nav_files to "files", R.id.nav_recent to "recent", R.id.nav_settings to "settings")
+    private val tags = mapOf(R.id.nav_home to "home", R.id.nav_files to "files", R.id.nav_recent to "recent")
+    private var hadPermission = false
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             Storage.addFolder(this, uri)
-            (supportFragmentManager.findFragmentByTag("files") as? FilesFragment)?.reload()
-            (supportFragmentManager.findFragmentByTag("settings") as? SettingsFragment)?.reload()
+            refreshStorageViews()
         }
     }
 
@@ -29,9 +29,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val legacyPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) onPermissionGranted()
+    }
+
     fun pickFolder() = runCatching { folderPicker.launch(null) }
     fun pickFile() = runCatching { filePicker.launch(arrayOf("*/*")) }
     fun select(id: Int) { nav.selectedItemId = id }
+    fun askPermission() = Perms.request(this, legacyPerm)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -39,13 +44,20 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         findViewById<android.view.View>(R.id.root).applySystemInsets()
         nav = findViewById(R.id.nav)
-        nav.setOnItemSelectedListener { show(it.itemId); true }
-        nav.setOnItemReselectedListener { if (it.itemId == R.id.nav_files) (current() as? FilesFragment)?.toRoot() }
-        if (savedInstanceState == null) show(R.id.nav_home)
-        if (Storage.index.isEmpty() && !Storage.scanning && Storage.folders(this).isNotEmpty()) Storage.rescan(this)
+        nav.setOnItemSelectedListener { show(tags[it.itemId] ?: "home"); true }
+        nav.setOnItemReselectedListener {
+            if (isSettingsShown()) show(tags[it.itemId] ?: "home")
+            else if (it.itemId == R.id.nav_files) (current() as? FilesFragment)?.toRoot()
+        }
+        if (savedInstanceState == null) show("home")
+        hadPermission = Perms.has(this)
+        if (Storage.index.isEmpty() && !Storage.scanning && (hadPermission || Storage.folders(this).isNotEmpty())) Storage.rescan(this)
+        // Ask for full storage access right at startup so browsing, search and categories work everywhere.
+        if (!hadPermission && savedInstanceState == null) Perms.ask(this, legacyPerm)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (isSettingsShown()) { show(tags[nav.selectedItemId] ?: "home"); return }
                 val f = current()
                 if (f is FilesFragment && f.goUp()) return
                 if (nav.selectedItemId != R.id.nav_home) { nav.selectedItemId = R.id.nav_home; return }
@@ -54,18 +66,38 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Returning from the system "All files access" screen.
+        if (!hadPermission && Perms.has(this)) onPermissionGranted()
+    }
+
+    private fun onPermissionGranted() {
+        hadPermission = true
+        Storage.rescan(this)
+        refreshStorageViews()
+    }
+
+    private fun refreshStorageViews() {
+        (supportFragmentManager.findFragmentByTag("files") as? FilesFragment)?.reload()
+        (supportFragmentManager.findFragmentByTag("settings") as? SettingsFragment)?.reload()
+    }
+
+    fun openSettings() = show("settings")
+
+    private fun isSettingsShown() = supportFragmentManager.findFragmentByTag("settings")?.isVisible == true
+
     private fun current(): Fragment? = supportFragmentManager.fragments.firstOrNull { it.isVisible }
 
-    private fun show(id: Int) {
-        val tag = tags[id] ?: return
+    private fun show(tag: String) {
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()
         fm.fragments.forEach { if (it.tag != tag) tx.hide(it) }
         val existing = fm.findFragmentByTag(tag)
-        if (existing != null) tx.show(existing) else tx.add(R.id.container, when (id) {
-            R.id.nav_files -> FilesFragment()
-            R.id.nav_recent -> RecentFragment()
-            R.id.nav_settings -> SettingsFragment()
+        if (existing != null) tx.show(existing) else tx.add(R.id.container, when (tag) {
+            "files" -> FilesFragment()
+            "recent" -> RecentFragment()
+            "settings" -> SettingsFragment()
             else -> HomeFragment()
         }, tag)
         tx.commitNow()

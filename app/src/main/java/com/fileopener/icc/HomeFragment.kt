@@ -25,6 +25,7 @@ class HomeFragment : Fragment() {
         grid = v.findViewById(R.id.grid)
         recentList = v.findViewById(R.id.recentList)
         recentHeader = v.findViewById(R.id.recentHeader)
+        v.findViewById<View>(R.id.settings).setOnClickListener { (activity as MainActivity).openSettings() }
         v.findViewById<View>(R.id.search).setOnClickListener { startActivity(Intent(requireContext(), ListActivity::class.java)) }
         v.findViewById<View>(R.id.browse).setOnClickListener { (activity as MainActivity).pickFile() }
         v.findViewById<View>(R.id.banner).setOnClickListener { (activity as MainActivity).pickFile() }
@@ -34,7 +35,7 @@ class HomeFragment : Fragment() {
 
     private fun buildGrid() {
         val inf = LayoutInflater.from(requireContext())
-        val gap = (resources.displayMetrics.density * 6).toInt()
+        val gap = (resources.displayMetrics.density * 4).toInt()
         Category.entries.forEach { cat ->
             val t = inf.inflate(R.layout.item_category, grid, false)
             t.backgroundTintList = ColorStateList.valueOf(requireContext().color(cat.bg))
@@ -55,13 +56,13 @@ class HomeFragment : Fragment() {
 
     private fun updateCounts() {
         if (!isAdded) return
-        val hasFolders = Storage.folders(requireContext()).isNotEmpty()
+        val hasFolders = Perms.has(requireContext()) || Storage.folders(requireContext()).isNotEmpty()
         val idx = Storage.index
         counts.forEach { (cat, tv) ->
             tv.text = when {
-                !hasFolders -> getString(R.string.add_folder)
+                !hasFolders -> getString(R.string.allow_access)
                 Storage.scanning && idx.isEmpty() -> getString(R.string.scanning)
-                else -> getString(R.string.files_count, idx.count { it.kind?.category == cat })
+                else -> getString(R.string.files_count, idx.count { it.category == cat })
             }
         }
     }

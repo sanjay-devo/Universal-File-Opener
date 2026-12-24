@@ -35,7 +35,7 @@ class ListActivity : AppCompatActivity() {
         val bar = TopBar(findViewById(R.id.root))
         bar.backTo(this)
         query = findViewById(R.id.query)
-        adapter = FileAdapter({ openViewer(this, it) })
+        adapter = FileAdapter({ openViewer(this, it) }, R.drawable.ic_more_vert) { anchor, f -> showFileMenu(anchor, f, null) }
         findViewById<RecyclerView>(R.id.list).apply { layoutManager = LinearLayoutManager(context); adapter = this@ListActivity.adapter }
         findViewById<MaterialButton>(R.id.emptyAction).setOnClickListener { runCatching { folderPicker.launch(null) } }
 
@@ -61,12 +61,12 @@ class ListActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        val hasFolders = Storage.folders(this).isNotEmpty()
+        val hasFolders = Perms.has(this) || Storage.folders(this).isNotEmpty()
         val cat = category
         val q = query.text.toString().trim().lowercase()
         val src = Storage.index
         val list: List<FileItem> = when {
-            cat != null -> Storage.sorted(src.filter { it.kind?.category == cat })
+            cat != null -> Storage.sorted(src.filter { it.category == cat })
             q.isEmpty() -> emptyList()
             else -> {
                 val q2 = q.removePrefix(".")

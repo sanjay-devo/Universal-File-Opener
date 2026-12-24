@@ -20,7 +20,10 @@ class RecentFragment : Fragment() {
         bar = TopBar(v)
         bar.title.setText(R.string.recent)
         bar.action(bar.a1, R.drawable.ic_delete, R.string.clear) { Prefs.clearRecents(); refresh() }
-        adapter = FileAdapter({ openViewer(requireContext(), it) }, R.drawable.ic_close) { Prefs.removeRecent(it.uri); refresh() }
+        bar.action(bar.a3, R.drawable.ic_settings, R.string.settings) { (activity as MainActivity).openSettings() }
+        adapter = FileAdapter({ openViewer(requireContext(), it) }, R.drawable.ic_more_vert) { anchor, f ->
+            showFileMenu(anchor, f) { Prefs.removeRecent(f.uri); refresh() }
+        }
         v.findViewById<RecyclerView>(R.id.list).apply { layoutManager = LinearLayoutManager(context); adapter = this@RecentFragment.adapter }
         v.findViewById<TextView>(R.id.emptyTitle).setText(R.string.no_recent)
         v.findViewById<ImageView>(R.id.emptyIcon).setImageResource(R.drawable.ic_history)

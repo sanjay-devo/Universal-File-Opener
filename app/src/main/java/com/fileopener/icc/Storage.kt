@@ -7,6 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import java.io.File
 import java.util.concurrent.Executors
 
 object Storage {
@@ -35,6 +37,24 @@ object Storage {
         rescan(c)
     }
 
+    /** Device storage root, available when All Files Access is granted. */
+    fun deviceRoot(c: Context): FileItem? {
+        if (!Perms.has(c)) return null
+        val dir = runCatching { android.os.Environment.getExternalStorageDirectory() }.getOrNull() ?: return null
+        if (!dir.canRead()) return null
+        return FileItem(Uri.fromFile(dir).toString(), c.getString(R.string.internal_storage), 0, dir.lastModified(), DocumentsContract.Document.MIME_TYPE_DIR, true)
+    }
+
+    /** Roots shown at the top of Browse: internal storage (with permission) and any SAF folders. */
+    fun roots(c: Context): List<FileItem> =
+        listOfNotNull(deviceRoot(c)) + folders(c).mapNotNull { runCatching { folderRoot(c, it) }.getOrNull() }
+
+    fun mimeOf(name: String): String? = MimeTypeMap.getSingleton().getMimeTypeFromExtension(Kind.ext(name))
+
+    fun fromFile(f: File): FileItem =
+        FileItem(Uri.fromFile(f).toString(), f.name, if (f.isDirectory) 0 else f.length(), f.lastModified(),
+            if (f.isDirectory) DocumentsContract.Document.MIME_TYPE_DIR else mimeOf(f.name), f.isDirectory)
+
     fun folderRoot(c: Context, tree: Uri): FileItem {
         val docId = DocumentsContract.getTreeDocumentId(tree)
         val doc = DocumentsContract.buildDocumentUriUsingTree(tree, docId)
@@ -50,6 +70,10 @@ object Storage {
 
     /** Lists children of a document inside a granted tree. Runs on caller thread. */
     fun children(c: Context, dirUri: Uri): List<FileItem> {
+        if (dirUri.scheme == "file") {
+            val dir = File(dirUri.path ?: return emptyList())
+            return dir.listFiles()?.filter { !it.name.startsWith(".") }?.map { fromFile(it) } ?: emptyList()
+        }
         val docId = DocumentsContract.getDocumentId(dirUri)
         val kids = DocumentsContract.buildChildDocumentsUriUsingTree(dirUri, docId)
         val out = ArrayList<FileItem>()
@@ -79,6 +103,10 @@ object Storage {
         notifyAll_()
         io.execute {
             val found = ArrayList<FileItem>()
+            deviceRoot(app)?.let { root ->
+                runCatching { walkFiles(File(Uri.parse(root.uri).path!!), found, 0, gen) }
+            }
+            if (gen != scanGen) return@execute
             for (tree in folders(app)) {
                 runCatching {
                     val root = folderRoot(app, tree)
@@ -97,15 +125,32 @@ object Storage {
         val kids = runCatching { children(c, dir) }.getOrDefault(emptyList())
         for (k in kids) {
             if (k.isDir) walk(c, Uri.parse(k.uri), out, depth + 1, gen)
-            else if (k.kind != null) out += k
+            else out += k
+        }
+    }
+
+    private fun walkFiles(dir: File, out: MutableList<FileItem>, depth: Int, gen: Int) {
+        if (depth > 14 || out.size > 50000 || gen != scanGen) return
+        val kids = dir.listFiles() ?: return
+        for (f in kids) {
+            if (f.name.startsWith(".")) continue
+            if (f.isDirectory) {
+                if (depth == 0 && f.name == "Android") continue // app-private data, not user files
+                walkFiles(f, out, depth + 1, gen)
+            } else out += fromFile(f)
         }
     }
 
     fun sorted(list: List<FileItem>, sort: Int = Prefs.sort): List<FileItem> {
+        val byName = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
         val cmp: Comparator<FileItem> = when (sort) {
             1 -> compareByDescending { it.modified }
             2 -> compareByDescending { it.size }
-            else -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            3 -> byName.reversed()
+            4 -> compareBy { it.modified }
+            5 -> compareBy { it.size }
+            6 -> compareBy<FileItem> { it.category.ordinal }.thenBy { Kind.ext(it.name) }.then(byName)
+            else -> byName
         }
         return list.sortedWith(compareByDescending<FileItem> { it.isDir }.then(cmp))
     }
@@ -126,6 +171,7 @@ object Storage {
         }
         if (name == null) name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
         if (uri.scheme == "file") uri.path?.let { p -> java.io.File(p).let { f -> size = f.length(); mod = f.lastModified() } }
-        return FileItem(uri.toString(), name!!, size, mod, runCatching { c.contentResolver.getType(uri) }.getOrNull())
+        val type = runCatching { c.contentResolver.getType(uri) }.getOrNull() ?: mimeOf(name!!)
+        return FileItem(uri.toString(), name!!, size, mod, type)
     }
 }

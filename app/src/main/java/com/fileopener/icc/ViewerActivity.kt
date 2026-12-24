@@ -76,6 +76,11 @@ class ViewerActivity : AppCompatActivity() {
     private var matches: List<Pair<Int, List<RectF>>> = emptyList()
     private var matchIdx = -1
     @Volatile private var destroyed = false
+    private var fullscreen = false
+    private var savedVis = IntArray(3)
+    private var notices = ArrayList<String>()
+
+    private class PasswordNeeded : Exception()
 
     override fun onCreate(s: Bundle?) {
         enableEdgeToEdge()
@@ -96,13 +101,27 @@ class ViewerActivity : AppCompatActivity() {
         pageLabel.setOnClickListener { askPage() }
         findViewById<View>(R.id.openWith).setOnClickListener { openWith() }
         setupFind()
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (fullscreen) { setFullscreen(false); return }
+                if (findBar.visibility == View.VISIBLE) { closeFind(); return }
+                finish()
+            }
+        })
         start()
+    }
+
+    private fun addNotice(text: String) {
+        notices += text
+        findViewById<TextView>(R.id.notice).apply { this.text = notices.joinToString("\n"); visibility = View.VISIBLE }
     }
 
     private fun start() {
         val u = when {
             intent.getStringExtra(EXTRA_URI) != null -> Uri.parse(intent.getStringExtra(EXTRA_URI))
-            intent.action == Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            intent.action == Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: intent.data
+            intent.action == Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                ?.also { if (it.size > 1) addNotice(getString(R.string.multi_note, it.size)) }?.firstOrNull()
             else -> intent.data
         }
         if (u == null) { fail(R.string.no_access); return }
@@ -112,13 +131,19 @@ class ViewerActivity : AppCompatActivity() {
         io.execute {
             val f = Storage.describe(this, u).let { d ->
                 if (known != null) d.copy(name = known, mime = d.mime ?: intent.getStringExtra(EXTRA_MIME)) else d
-            }.let { if (it.mime == null) it.copy(mime = intent.type) else it }
+            }.let { if (it.mime == null || it.mime == "application/octet-stream") it.copy(mime = intent.type?.takeIf { t -> t != "*/*" } ?: it.mime) else it }
+            // Content-based detection: signature + container structure first, then extension, then MIME.
+            val head = runCatching { open(u).use { s -> val b = ByteArray(64); var n = 0
+                while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }; b.copyOf(n) } }.getOrNull()
+            val (detected, mismatch) = if (head == null) f.kind to false
+                else runCatching { Detect.resolve(f.name, f.mime, head) { open(u) } }.getOrDefault(f.kind to false)
             main.post {
                 if (destroyed) return@post
                 item = f
-                kind = f.kind
+                kind = detected
                 bar.title.text = f.name
-                bar.action(bar.a3, R.drawable.ic_info, R.string.info) { showInfo() }
+                bar.action(bar.a3, R.drawable.ic_more_vert, R.string.more) { showMore(it) }
+                if (mismatch && detected != null) addNotice(getString(R.string.mismatch_note, detected.name))
                 if (u.scheme == "content" || u.scheme == "file") Prefs.addRecent(f)
                 load()
             }
@@ -174,13 +199,17 @@ class ViewerActivity : AppCompatActivity() {
             Kind.PPT -> legacyOrZip(u, pal) { Legacy.ppt(it, pal) }
             Kind.RTF -> { val (b, _) = readBytes(u, 20 * 1024 * 1024); Office.rtf(String(b, charset("windows-1252")), pal) }
             Kind.CSV -> { val (b, t) = readBytes(u, Office.MAX_TEXT); Office.csv(decodeText(b), name, pal, t) }
+            Kind.ZIP -> Archive.zip(open(u), pal)
+            Kind.CBZ -> Archive.cbz(open(u), pal)
+            Kind.EPUB -> Archive.epub(open(u).use { Office.readZip(it) }, pal)
+            Kind.APK -> Archive.apk(this, open(u), pal)
             Kind.HTML -> { val (b, t) = readBytes(u, Office.MAX_TEXT); Rendered(listOf(decodeText(b)), notice = if (t) R.string.too_large else null) }
             Kind.SVG -> {
                 val (b, _) = readBytes(u, 8 * 1024 * 1024)
                 val svg = decodeText(b).replaceFirst(Regex("<\\?xml[^>]*>"), "")
                 Rendered(listOf("<!DOCTYPE html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>html,body{margin:0;height:100%;background:${pal.base}}body{display:flex;align-items:center;justify-content:center}svg{max-width:100%;max-height:100vh;height:auto;background:#fff}</style></head><body>$svg</body></html>"))
             }
-            else -> { val (b, t) = readBytes(u, Office.MAX_TEXT); Office.text(decodeText(b), k, pal, t) }
+            else -> { val (b, t) = readBytes(u, Office.MAX_TEXT); Office.text(decodeText(b), k, pal, t, name) }
         }
     }
 
@@ -227,7 +256,7 @@ class ViewerActivity : AppCompatActivity() {
     private fun show(r: Rendered) {
         progress.visibility = View.GONE
         rendered = r
-        r.notice?.let { findViewById<TextView>(R.id.notice).apply { setText(it); visibility = View.VISIBLE } }
+        r.notice?.let { addNotice(getString(it)) }
         webView()
         if (kind != Kind.SVG) bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
         when (r.mode) {
@@ -235,7 +264,8 @@ class ViewerActivity : AppCompatActivity() {
             Rendered.Mode.TABS -> if (r.pages.size > 1) buildTabs(r.labels)
             else -> {}
         }
-        go(0)
+        val start = if (Prefs.rememberPosition && r.pages.size > 1) Prefs.position(uri.toString()).coerceIn(0, r.pages.size - 1) else 0
+        go(start)
     }
 
     private fun buildTabs(labels: List<String>) {
@@ -245,7 +275,7 @@ class ViewerActivity : AppCompatActivity() {
         labels.forEachIndexed { i, l ->
             val t = TextView(this).apply {
                 text = l; textSize = 13f; setTextColor(color(R.color.ink)); setBackgroundResource(R.drawable.bg_chip)
-                typeface = resources.getFont(R.font.bvp_semibold)
+                typeface = androidx.core.content.res.ResourcesCompat.getFont(this@ViewerActivity, R.font.bvp_semibold)
                 setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0); gravity = android.view.Gravity.CENTER
                 maxLines = 1; isClickable = true; setOnClickListener { go(i) }
             }
@@ -314,24 +344,35 @@ class ViewerActivity : AppCompatActivity() {
     }
 
     // ---------- PDF ----------
-    private fun loadPdf(u: Uri) {
+    private fun makeRenderer(fd: ParcelFileDescriptor, pw: String?): PdfRenderer =
+        if (pw != null && Build.VERSION.SDK_INT >= 35) PdfRenderer(fd, android.graphics.pdf.LoadParams.Builder().setPassword(pw).build()) else PdfRenderer(fd)
+
+    private fun loadPdf(u: Uri, password: String? = null) {
+        progress.visibility = View.VISIBLE
         io.execute {
             try {
-                val fd = try {
-                    contentResolver.openFileDescriptor(u, "r")!!.also { PdfRenderer(it).close() }
-                    contentResolver.openFileDescriptor(u, "r")!!
-                } catch (e: SecurityException) { throw e } catch (e: Exception) {
-                    if (e is FileNotFoundException) throw e
+                val direct = try { contentResolver.openFileDescriptor(u, "r") }
+                    catch (e: FileNotFoundException) { throw e } catch (e: SecurityException) { throw e } catch (e: Exception) { null }
+                var fd: ParcelFileDescriptor
+                var r: PdfRenderer? = null
+                if (direct != null) {
+                    fd = direct
+                    try { r = makeRenderer(fd, password) }
+                    catch (e: SecurityException) { runCatching { fd.close() }; throw PasswordNeeded() }
+                    catch (e: Exception) { runCatching { fd.close() } } // not seekable: copy below
+                }
+                if (r == null) {
                     val tmp = File(cacheDir, "view.pdf")
                     open(u).use { i -> tmp.outputStream().use { i.copyTo(it) } }
-                    ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
-                }
-                val r = PdfRenderer(fd)
+                    fd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
+                    try { r = makeRenderer(fd, password) } catch (e: SecurityException) { runCatching { fd.close() }; throw PasswordNeeded() }
+                } else fd = direct!!
                 pfd = fd; pdf = r; pdfCount = r.pageCount
                 main.post {
                     if (destroyed) return@post
                     progress.visibility = View.GONE
-                    if (pdfCount == 0) { fail(R.string.corrupted); return@post }
+                    findViewById<View>(R.id.error).visibility = View.GONE
+                    if (pdfCount == 0) { fail(R.string.empty_doc); return@post }
                     val v = imageView()
                     v.setBackgroundColor(color(R.color.appbase))
                     v.onSwipe = { dir -> go(page + dir) }
@@ -340,12 +381,32 @@ class ViewerActivity : AppCompatActivity() {
                         bar.action(bar.a1, R.drawable.ic_description, R.string.page_text) { showPageText() }
                         bar.action(bar.a2, R.drawable.ic_search, R.string.find) { openFind() }
                     }
-                    content.post { showPdfPage(0) }
+                    val start = if (Prefs.rememberPosition) Prefs.position(u.toString()).coerceIn(0, pdfCount - 1) else 0
+                    content.post { showPdfPage(start) }
                 }
+            } catch (p: PasswordNeeded) {
+                main.post { if (!destroyed) askPassword(u, password != null) }
             } catch (t: Throwable) {
                 main.post { failFor(t) }
             }
         }
+    }
+
+    private fun askPassword(u: Uri, wrong: Boolean) {
+        progress.visibility = View.GONE
+        if (Build.VERSION.SDK_INT < 35) { fail(R.string.pdf_locked_old); return }
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = getString(R.string.password)
+        }
+        val d = resources.displayMetrics.density
+        val wrap = FrameLayout(this).apply { setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), 0); addView(input) }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.pdf_locked)
+            .setMessage(if (wrong) R.string.wrong_password else R.string.enter_password)
+            .setView(wrap).setCancelable(false)
+            .setPositiveButton(R.string.open) { _, _ -> loadPdf(u, input.text.toString()) }
+            .setNegativeButton(R.string.cancel) { _, _ -> fail(R.string.pdf_locked_sub) }
+            .show()
     }
 
     private fun pdfTextSupported(): Boolean =
@@ -488,22 +549,48 @@ class ViewerActivity : AppCompatActivity() {
             .setNegativeButton(R.string.cancel, null).show()
     }
 
-    private fun showInfo() {
+    private fun showMore(anchor: View) {
         val f = item ?: return
-        val type = Kind.ext(f.name).uppercase().ifEmpty { f.mime ?: getString(R.string.unknown) }
-        val msg = buildString {
-            append(getString(R.string.name)).append(": ").append(f.name).append("\n\n")
-            append(getString(R.string.format)).append(": ").append(type).append("\n\n")
-            append(getString(R.string.size)).append(": ").append(if (f.size > 0) formatSize(f.size) else getString(R.string.unknown)).append("\n\n")
-            append(getString(R.string.modified)).append(": ").append(formatDate(this@ViewerActivity, f.modified).ifEmpty { getString(R.string.unknown) })
+        val m = android.widget.PopupMenu(this, anchor)
+        m.menu.add(0, 1, 1, R.string.share)
+        m.menu.add(0, 2, 2, R.string.info)
+        if (kind != null) m.menu.add(0, 3, 3, R.string.full_screen)
+        m.menu.add(0, 4, 4, R.string.open_with)
+        m.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> shareFile(this, f.copy(mime = f.mime ?: item?.mime))
+                2 -> showFileInfo(this, f)
+                3 -> setFullscreen(true)
+                4 -> openWith()
+            }
+            true
         }
-        MaterialAlertDialogBuilder(this).setTitle(R.string.info).setMessage(msg).setPositiveButton(R.string.ok, null).show()
+        m.show()
+    }
+
+    private fun setFullscreen(on: Boolean) {
+        if (on == fullscreen) return
+        fullscreen = on
+        val views = listOf(findViewById<View>(R.id.topbar), bottomBar, findViewById<View>(R.id.tabsScroll))
+        val ctl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (on) {
+            views.forEachIndexed { i, v -> savedVis[i] = v.visibility; v.visibility = View.GONE }
+            findViewById<View>(R.id.notice).visibility = View.GONE
+            ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            android.widget.Toast.makeText(this, R.string.exit_full_screen, android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            views.forEachIndexed { i, v -> v.visibility = savedVis[i] }
+            if (notices.isNotEmpty()) findViewById<View>(R.id.notice).visibility = View.VISIBLE
+            ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     private fun failFor(t: Throwable) {
         if (destroyed) return
         fail(when (t) {
-            is SecurityException, is FileNotFoundException -> R.string.no_access
+            is SecurityException -> R.string.no_access
+            is FileNotFoundException -> R.string.missing_file
             is UnsupportedFile -> R.string.not_supported
             is OutOfMemoryError -> R.string.too_large
             else -> R.string.corrupted
@@ -517,14 +604,23 @@ class ViewerActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.errorSub).setText(msg)
         findViewById<View>(R.id.openWith).visibility = if (uri != null && msg != R.string.no_access) View.VISIBLE else View.GONE
         bar.a1.visibility = View.GONE; bar.a2.visibility = View.GONE
+        findViewById<View>(R.id.tabsScroll).visibility = View.GONE
     }
 
     private fun openWith() {
         val u = uri ?: return
-        val i = Intent(Intent.ACTION_VIEW).setDataAndType(u, item?.mime ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val out = item?.let { shareableUri(this, it) } ?: u
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(out, item?.mime ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val chooser = Intent.createChooser(i, getString(R.string.open_with))
             .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, ViewerActivity::class.java)))
         runCatching { startActivity(chooser) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        val u = uri ?: return
+        val multi = pdf != null || (rendered?.pages?.size ?: 0) > 1
+        if (Prefs.rememberPosition && multi) Prefs.savePosition(u.toString(), page)
     }
 
     override fun onDestroy() {

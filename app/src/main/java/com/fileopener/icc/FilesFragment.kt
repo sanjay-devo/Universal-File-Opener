@@ -32,13 +32,17 @@ class FilesFragment : Fragment() {
         bar.back.setOnClickListener { goUp() }
         bar.action(bar.a1, R.drawable.ic_sort, R.string.sort) { showSortMenu(it) { show(raw) } }
         bar.action(bar.a2, R.drawable.ic_add, R.string.add_folder) { (activity as MainActivity).pickFolder() }
+        bar.action(bar.a3, R.drawable.ic_settings, R.string.settings) { (activity as MainActivity).openSettings() }
         empty = v.findViewById(R.id.empty)
         progress = v.findViewById(R.id.progress)
         adapter = FileAdapter({ f ->
             if (f.isDir) { stack += f; reload() } else openViewer(requireContext(), f)
-        })
+        }, R.drawable.ic_more_vert) { anchor, f -> showFileMenu(anchor, f, null) }
         v.findViewById<RecyclerView>(R.id.list).apply { layoutManager = LinearLayoutManager(context); adapter = this@FilesFragment.adapter }
-        v.findViewById<MaterialButton>(R.id.emptyAction).setOnClickListener { (activity as MainActivity).pickFolder() }
+        v.findViewById<MaterialButton>(R.id.emptyAction).setOnClickListener {
+            val m = activity as MainActivity
+            if (!Perms.has(m)) m.askPermission() else m.pickFolder()
+        }
         reload()
     }
 
@@ -53,15 +57,15 @@ class FilesFragment : Fragment() {
         if (!isAdded) return
         val ctx = requireContext().applicationContext
         val cur = stack.lastOrNull()
-        bar.title.text = cur?.name ?: getString(R.string.files)
+        bar.title.text = cur?.name ?: getString(R.string.browse)
         bar.back.visibility = if (cur != null) View.VISIBLE else View.GONE
         bar.title.setPaddingRelative(if (cur != null) 4 else (12 * resources.displayMetrics.density).toInt(), 0, 0, 0)
         val t = ++token
         progress.visibility = View.VISIBLE
         io.execute {
             val list = runCatching {
-                if (cur == null) Storage.folders(ctx).map { Storage.folderRoot(ctx, it) }
-                else Storage.children(ctx, Uri.parse(cur.uri)).filter { it.isDir || it.kind != null }
+                if (cur == null) Storage.roots(ctx)
+                else Storage.children(ctx, Uri.parse(cur.uri))
             }.getOrDefault(emptyList())
             main.post { if (t == token && isAdded) { progress.visibility = View.GONE; raw = list; show(list) } }
         }
@@ -72,8 +76,9 @@ class FilesFragment : Fragment() {
         val root = stack.isEmpty()
         empty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         val v = requireView()
-        v.findViewById<TextView>(R.id.emptyTitle).setText(if (root) R.string.no_folders else R.string.empty_folder)
-        v.findViewById<TextView>(R.id.emptySub).apply { setText(R.string.no_folders_sub); visibility = if (root) View.VISIBLE else View.GONE }
-        v.findViewById<MaterialButton>(R.id.emptyAction).apply { setText(R.string.add_folder); visibility = if (root) View.VISIBLE else View.GONE }
+        val perm = Perms.has(requireContext())
+        v.findViewById<TextView>(R.id.emptyTitle).setText(if (root) (if (perm) R.string.no_folders else R.string.perm_title) else R.string.empty_folder)
+        v.findViewById<TextView>(R.id.emptySub).apply { setText(if (perm) R.string.no_folders_sub else R.string.perm_short); visibility = if (root) View.VISIBLE else View.GONE }
+        v.findViewById<MaterialButton>(R.id.emptyAction).apply { setText(if (perm) R.string.add_folder else R.string.allow_access); visibility = if (root) View.VISIBLE else View.GONE }
     }
 }

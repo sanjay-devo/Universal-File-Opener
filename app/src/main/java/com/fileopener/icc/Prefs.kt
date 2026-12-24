@@ -15,6 +15,7 @@ data class FileItem(
     val opened: Long = 0L
 ) {
     val kind: Kind? get() = if (isDir) null else Kind.of(name, mime)
+    val category: Category get() = kind?.category ?: Category.OTHER
 }
 
 object Prefs {
@@ -28,10 +29,40 @@ object Prefs {
         get() = sp.getInt("theme", 0)
         set(v) = sp.edit().putInt("theme", v).apply()
 
-    /** 0 name, 1 date, 2 size */
+    /** 0 name A-Z, 1 newest, 2 largest, 3 name Z-A, 4 oldest, 5 smallest, 6 type */
     var sort: Int
         get() = sp.getInt("sort", 0)
         set(v) = sp.edit().putInt("sort", v).apply()
+
+    var permAsked: Boolean
+        get() = sp.getBoolean("perm_asked", false)
+        set(v) = sp.edit().putBoolean("perm_asked", v).apply()
+
+    var rememberPosition: Boolean
+        get() = sp.getBoolean("remember_pos", true)
+        set(v) = sp.edit().putBoolean("remember_pos", v).apply()
+
+    var wrapText: Boolean
+        get() = sp.getBoolean("wrap", true)
+        set(v) = sp.edit().putBoolean("wrap", v).apply()
+
+    var lineNumbers: Boolean
+        get() = sp.getBoolean("line_numbers", false)
+        set(v) = sp.edit().putBoolean("line_numbers", v).apply()
+
+    /** Last viewed page per file uri (PDF / paged documents). */
+    fun position(uri: String): Int =
+        runCatching { JSONObject(sp.getString("positions", "{}")!!).optInt(uri, 0) }.getOrDefault(0)
+
+    fun savePosition(uri: String, page: Int) {
+        val o = runCatching { JSONObject(sp.getString("positions", "{}")!!) }.getOrDefault(JSONObject())
+        o.remove(uri)
+        if (page > 0) o.put(uri, page)
+        // keep the map small: drop oldest keys beyond 200
+        val keys = o.keys().asSequence().toList()
+        if (keys.size > 200) keys.take(keys.size - 200).forEach { o.remove(it) }
+        sp.edit().putString("positions", o.toString()).apply()
+    }
 
     fun recents(): List<FileItem> {
         val arr = runCatching { JSONArray(sp.getString("recents", "[]")) }.getOrNull() ?: return emptyList()
