@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4 (versionCode 4) – 2026-12-24
+- Browse opens like a phone file manager: every file, newest first, grouped by day (Today | N items), sections collapse on tap; each row shows size and folder. Folder icon in the top bar opens folder browsing (Internal storage and added folders).
+- Bottom bar runs edge to edge under the gesture/navigation bar (no cut-off band).
+- Settings: Theme is a dropdown (System default / Light / Dark).
+- Touch feedback on icons and the bottom bar is a small circle just bigger than the icon.
+- Headers on every screen use the app background colour; search bars are white.
+
 ## 1.0.3 (versionCode 3) – 2026-12-24
 
 Google Docs / Sheets / Slides / Drive-style **view mode** toolbars (read-only, lightweight, no new libraries).
