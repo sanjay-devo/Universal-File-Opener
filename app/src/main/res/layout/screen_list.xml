@@ -1,0 +1,32 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/appbase">
+    <include layout="@layout/view_topbar"/>
+    <LinearLayout android:id="@+id/searchBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/canvas"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/bg_search" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="4dp">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_search" app:tint="@color/ink_muted" android:importantForAccessibility="no"/>
+            <EditText android:id="@+id/query" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="10dp"
+                android:background="@null" android:hint="@string/search_files" android:textColorHint="@color/ink_muted" android:textColor="@color/ink" android:textSize="14sp"
+                android:inputType="text" android:imeOptions="actionSearch" android:singleLine="true" android:importantForAutofill="no"/>
+            <ImageButton android:id="@+id/clearQuery" style="@style/IconBtn" android:layout_width="40dp" android:layout_height="40dp" android:padding="10dp"
+                android:src="@drawable/ic_close" android:contentDescription="@string/clear" android:visibility="gone" app:tint="@color/ink_muted"/>
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:clipToPadding="false" android:paddingTop="8dp" android:paddingBottom="8dp"/>
+        <LinearLayout android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center"
+            android:padding="32dp" android:visibility="gone">
+            <FrameLayout android:layout_width="72dp" android:layout_height="72dp" android:background="@drawable/bg_tile" android:backgroundTint="@color/t_folder_bg">
+                <ImageView android:id="@+id/emptyIcon" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center" android:src="@drawable/ic_folder_open" app:tint="@color/t_folder" android:importantForAccessibility="no"/>
+            </FrameLayout>
+            <TextView android:id="@+id/emptyTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Subtitle" android:layout_marginTop="16dp" android:gravity="center"/>
+            <TextView android:id="@+id/emptySub" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small" android:layout_marginTop="6dp" android:gravity="center" android:visibility="gone"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/emptyAction" style="@style/AddButton" android:layout_width="wrap_content" android:layout_height="40dp"
+                android:layout_marginTop="16dp" android:paddingStart="20dp" android:paddingEnd="20dp" android:visibility="gone"/>
+        </LinearLayout>
+        <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:indeterminate="true" app:indicatorColor="@color/green" app:trackThickness="2dp" android:visibility="gone"/>
+    </FrameLayout>
+</LinearLayout>

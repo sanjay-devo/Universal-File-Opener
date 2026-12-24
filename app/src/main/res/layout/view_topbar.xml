@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/topbar" android:layout_width="match_parent" android:layout_height="56dp" android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@color/canvas" android:paddingStart="4dp" android:paddingEnd="4dp">
+    <ImageButton android:id="@+id/back" style="@style/IconBtn" android:src="@drawable/ic_arrow_back" android:contentDescription="@string/back" android:visibility="gone"/>
+    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" style="@style/Title"
+        android:paddingStart="12dp" android:paddingEnd="8dp" android:singleLine="true" android:ellipsize="middle"/>
+    <ImageButton android:id="@+id/action1" style="@style/IconBtn" android:visibility="gone"/>
+    <ImageButton android:id="@+id/action2" style="@style/IconBtn" android:visibility="gone"/>
+    <ImageButton android:id="@+id/action3" style="@style/IconBtn" android:visibility="gone"/>
+</LinearLayout>

@@ -1,0 +1,30 @@
+<resources>
+    <color name="green">#318616</color>
+    <color name="green_wash">#F7FFF9</color>
+    <color name="yellow">#F8CB46</color>
+    <color name="on_yellow">#1F1F1F</color>
+    <color name="ink">#1F1F1F</color>
+    <color name="ink_body">#666666</color>
+    <color name="ink_muted">#828282</color>
+    <color name="canvas">#FFFFFF</color>
+    <color name="appbase">#F5F8FA</color>
+    <color name="grey100">#F8F8F8</color>
+    <color name="grey200">#E8E8E8</color>
+    <color name="border">#CCCCCC</color>
+    <color name="red">#E03546</color>
+    <color name="blue">#256FEF</color>
+    <color name="t_image_bg">#E5F3F3</color>
+    <color name="t_image">#0E7C7B</color>
+    <color name="t_pdf_bg">#FDECEE</color>
+    <color name="t_pdf">#E03546</color>
+    <color name="t_doc_bg">#F4F6FC</color>
+    <color name="t_doc">#256FEF</color>
+    <color name="t_sheet_bg">#EAF6E6</color>
+    <color name="t_sheet">#318616</color>
+    <color name="t_slide_bg">#FEF6DC</color>
+    <color name="t_slide">#B97F00</color>
+    <color name="t_text_bg">#F1F1F1</color>
+    <color name="t_text">#666666</color>
+    <color name="t_folder_bg">#FEF6DC</color>
+    <color name="t_folder">#D9A31A</color>
+</resources>

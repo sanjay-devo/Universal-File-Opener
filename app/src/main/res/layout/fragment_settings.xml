@@ -1,0 +1,27 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <include layout="@layout/view_topbar"/>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small" android:textColor="@color/ink_body" android:fontFamily="@font/bvp_semibold"
+                android:text="@string/theme" android:layout_marginStart="4dp" android:layout_marginBottom="8dp"/>
+            <RadioGroup android:id="@+id/themeGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_card" android:padding="4dp">
+                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeSystem" android:layout_width="match_parent" android:layout_height="52dp" android:text="@string/theme_system" android:textSize="14sp" android:textColor="@color/ink" app:buttonTint="@color/green" android:layoutDirection="rtl" android:textAlignment="viewStart" android:paddingStart="12dp"/>
+                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeLight" android:layout_width="match_parent" android:layout_height="52dp" android:text="@string/theme_light" android:textSize="14sp" android:textColor="@color/ink" app:buttonTint="@color/green" android:layoutDirection="rtl" android:textAlignment="viewStart" android:paddingStart="12dp"/>
+                <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/themeDark" android:layout_width="match_parent" android:layout_height="52dp" android:text="@string/theme_dark" android:textSize="14sp" android:textColor="@color/ink" app:buttonTint="@color/green" android:layoutDirection="rtl" android:textAlignment="viewStart" android:paddingStart="12dp"/>
+            </RadioGroup>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small" android:textColor="@color/ink_body" android:fontFamily="@font/bvp_semibold"
+                android:text="@string/folders" android:layout_marginStart="4dp" android:layout_marginTop="20dp" android:layout_marginBottom="8dp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card">
+                <LinearLayout android:id="@+id/folderList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+                <LinearLayout android:id="@+id/addFolder" android:layout_width="match_parent" android:layout_height="56dp" android:orientation="horizontal" android:gravity="center_vertical"
+                    android:paddingStart="16dp" android:background="?attr/selectableItemBackground">
+                    <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_add" app:tint="@color/green" android:importantForAccessibility="no"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:text="@string/add_folder"
+                        android:textColor="@color/green" android:textSize="14sp" android:fontFamily="@font/bvp_semibold"/>
+                </LinearLayout>
+            </LinearLayout>
+            <TextView android:id="@+id/version" android:layout_width="match_parent" android:layout_height="wrap_content" style="@style/Small" android:gravity="center" android:layout_marginTop="24dp"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

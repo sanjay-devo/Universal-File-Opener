@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/appbase">
+    <FrameLayout android:id="@+id/container" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/nav" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@drawable/bg_bar" app:itemIconTint="@color/nav_item" app:itemTextColor="@color/nav_item"
+        app:itemActiveIndicatorStyle="@null" app:labelVisibilityMode="labeled" app:menu="@menu/nav"
+        app:itemTextAppearanceActive="@style/NavText" app:itemTextAppearanceInactive="@style/NavText"/>
+</LinearLayout>

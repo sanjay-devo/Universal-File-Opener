@@ -1,0 +1,41 @@
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:background="@color/canvas" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Headline" android:text="@string/app_name"/>
+            <LinearLayout android:id="@+id/search" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp"
+                android:background="@drawable/bg_search" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="12dp"
+                android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground">
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_search" app:tint="@color/ink_muted" android:importantForAccessibility="no"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/search_files"
+                    android:textSize="14sp" android:textColor="@color/ink_muted"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/banner" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="12dp"
+            android:background="@drawable/bg_banner" android:orientation="horizontal" android:gravity="center_vertical" android:padding="16dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Title" android:textColor="@color/on_yellow" android:text="@string/open_file"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="12sp" android:textColor="#5C4A12" android:text="@string/open_file_sub"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/browse" style="@style/AddButton"
+                android:layout_width="wrap_content" android:layout_height="40dp" android:text="@string/browse" app:backgroundTint="#F7FFF9" android:textColor="#318616" app:strokeColor="#318616"/>
+        </LinearLayout>
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Title" android:text="@string/categories"
+            android:layout_marginStart="16dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp"/>
+        <GridLayout android:id="@+id/grid" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="3"
+            android:paddingStart="10dp" android:paddingEnd="10dp" android:useDefaultMargins="false"/>
+
+        <LinearLayout android:id="@+id/recentHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:gravity="center_vertical" android:layout_marginTop="18dp" android:paddingStart="16dp" android:paddingEnd="8dp">
+            <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" style="@style/Title" android:text="@string/recent"/>
+            <TextView android:id="@+id/seeAll" android:layout_width="wrap_content" android:layout_height="40dp" android:gravity="center" android:paddingStart="8dp" android:paddingEnd="8dp"
+                android:text="@string/see_all" android:textColor="@color/green" android:textSize="13sp" android:fontFamily="@font/bvp_semibold"
+                android:background="?attr/selectableItemBackgroundBorderless"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/recentList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:layout_marginTop="6dp" android:layout_marginBottom="16dp" android:background="@drawable/bg_card"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

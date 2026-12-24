@@ -1,0 +1,40 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/appbase">
+    <include layout="@layout/view_topbar"/>
+    <LinearLayout android:id="@+id/findBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/canvas" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="4dp" android:paddingBottom="8dp" android:visibility="gone">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:background="@drawable/bg_search" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="8dp">
+            <EditText android:id="@+id/findText" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:background="@null" android:hint="@string/find"
+                android:textColorHint="@color/ink_muted" android:textColor="@color/ink" android:textSize="14sp" android:inputType="text" android:imeOptions="actionSearch" android:singleLine="true" android:importantForAutofill="no"/>
+            <TextView android:id="@+id/findCount" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small"/>
+        </LinearLayout>
+        <ImageButton android:id="@+id/findPrev" style="@style/IconBtn" android:src="@drawable/ic_navigate_before" android:contentDescription="@string/previous"/>
+        <ImageButton android:id="@+id/findNext" style="@style/IconBtn" android:src="@drawable/ic_navigate_next" android:contentDescription="@string/next"/>
+        <ImageButton android:id="@+id/findClose" style="@style/IconBtn" android:src="@drawable/ic_close" android:contentDescription="@string/clear"/>
+    </LinearLayout>
+    <TextView android:id="@+id/notice" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/t_slide_bg" android:textColor="@color/ink"
+        android:textSize="12sp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:visibility="gone"/>
+    <FrameLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <com.google.android.material.progressindicator.CircularProgressIndicator android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:indeterminate="true" app:indicatorColor="@color/green"/>
+        <LinearLayout android:id="@+id/error" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="32dp" android:visibility="gone">
+            <FrameLayout android:layout_width="72dp" android:layout_height="72dp" android:background="@drawable/bg_tile" android:backgroundTint="@color/t_pdf_bg">
+                <ImageView android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center" android:src="@drawable/ic_draft" app:tint="@color/red" android:importantForAccessibility="no"/>
+            </FrameLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Subtitle" android:layout_marginTop="16dp" android:text="@string/cant_open"/>
+            <TextView android:id="@+id/errorSub" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/Small" android:layout_marginTop="6dp" android:gravity="center"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/openWith" style="@style/AddButton" android:layout_width="wrap_content" android:layout_height="40dp"
+                android:layout_marginTop="16dp" android:paddingStart="20dp" android:paddingEnd="20dp" android:text="@string/open_with"/>
+        </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/bottomBar" android:layout_width="match_parent" android:layout_height="56dp" android:background="@drawable/bg_bar" android:orientation="horizontal"
+        android:gravity="center" android:visibility="gone">
+        <ImageButton android:id="@+id/btnPrev" style="@style/IconBtn" android:src="@drawable/ic_navigate_before" android:contentDescription="@string/previous"/>
+        <TextView android:id="@+id/pageLabel" android:layout_width="wrap_content" android:minWidth="96dp" android:layout_height="40dp" android:gravity="center" style="@style/Body"
+            android:background="?attr/selectableItemBackground" android:paddingStart="12dp" android:paddingEnd="12dp"/>
+        <ImageButton android:id="@+id/btnNext" style="@style/IconBtn" android:src="@drawable/ic_navigate_next" android:contentDescription="@string/next"/>
+    </LinearLayout>
+    <HorizontalScrollView android:id="@+id/tabsScroll" android:layout_width="match_parent" android:layout_height="52dp" android:background="@drawable/bg_bar" android:scrollbars="none" android:visibility="gone">
+        <LinearLayout android:id="@+id/tabs" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp"/>
+    </HorizontalScrollView>
+</LinearLayout>

@@ -1,0 +1,70 @@
+<resources>
+    <style name="Theme.FileOpener" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/green</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">@color/green_wash</item>
+        <item name="colorOnPrimaryContainer">@color/green</item>
+        <item name="colorSecondary">@color/green</item>
+        <item name="colorSecondaryContainer">@color/green_wash</item>
+        <item name="colorOnSecondaryContainer">@color/green</item>
+        <item name="colorSurface">@color/canvas</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/ink_body</item>
+        <item name="colorSurfaceContainer">@color/canvas</item>
+        <item name="colorSurfaceContainerHigh">@color/canvas</item>
+        <item name="colorSurfaceContainerHighest">@color/canvas</item>
+        <item name="colorOutline">@color/border</item>
+        <item name="colorControlNormal">@color/ink</item>
+        <item name="android:colorBackground">@color/appbase</item>
+        <item name="android:windowBackground">@color/appbase</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/ink_muted</item>
+        <item name="fontFamily">@font/bvp</item>
+        <item name="android:fontFamily">@font/bvp</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29" xmlns:tools="http://schemas.android.com/tools">false</item>
+        <item name="materialAlertDialogTheme">@style/Dialog</item>
+        <item name="popupMenuStyle">@style/Popup</item>
+    </style>
+    <style name="Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/canvas</item>
+        <item name="colorSurfaceContainerHigh">@color/canvas</item>
+        <item name="shapeAppearanceOverlay">@style/R16</item>
+        <item name="fontFamily">@font/bvp</item>
+    </style>
+    <style name="Popup" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
+    </style>
+    <style name="R16"><item name="cornerSize">16dp</item></style>
+    <style name="Headline"><item name="android:textSize">22sp</item><item name="android:textStyle">bold</item><item name="android:textColor">@color/ink</item><item name="android:fontFamily">@font/bvp_extrabold</item></style>
+    <style name="Title"><item name="android:textSize">18sp</item><item name="android:textColor">@color/ink</item><item name="android:fontFamily">@font/bvp_extrabold</item></style>
+    <style name="Subtitle"><item name="android:textSize">16sp</item><item name="android:textColor">@color/ink</item><item name="android:fontFamily">@font/bvp_semibold</item></style>
+    <style name="Body"><item name="android:textSize">14sp</item><item name="android:textColor">@color/ink</item><item name="android:fontFamily">@font/bvp_semibold</item></style>
+    <style name="Small"><item name="android:textSize">12sp</item><item name="android:textColor">@color/ink_muted</item><item name="android:fontFamily">@font/bvp_regular</item></style>
+    <style name="AddButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">@font/bvp_semibold</item>
+        <item name="android:textColor">@color/green</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="backgroundTint">@color/green_wash</item>
+        <item name="strokeColor">@color/green</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">6dp</item>
+        <item name="iconTint">@color/green</item>
+    </style>
+    <style name="IconBtn">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="tint">@color/ink</item>
+    </style>
+    <style name="NavText" parent="TextAppearance.Material3.LabelMedium"><item name="android:fontFamily">@font/bvp_semibold</item><item name="android:textSize">12sp</item></style>
+</resources>
