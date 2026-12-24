@@ -53,6 +53,7 @@ fun formatDate(c: Context, t: Long): String =
 fun metaLine(c: Context, f: FileItem): String {
     if (f.isDir) return formatDate(c, f.modified).ifEmpty { c.getString(R.string.folders) }
     val parts = mutableListOf(Kind.ext(f.name).uppercase().ifEmpty { c.getString(R.string.unknown) })
+    if (f.missing) { parts += c.getString(stateLabel(f.state)); return parts.joinToString("  ·  ") }
     if (f.size > 0) parts += formatSize(f.size)
     formatDate(c, f.modified).takeIf { it.isNotEmpty() }?.let { parts += it }
     return parts.joinToString("  ·  ")
@@ -72,10 +73,48 @@ fun bindIcon(bg: View, icon: ImageView, f: FileItem) {
     icon.imageTintList = ColorStateList.valueOf(c.color(cat?.fg ?: R.color.t_text))
 }
 
+fun stateLabel(s: FileState): Int = when (s) {
+    FileState.DELETED -> R.string.state_deleted
+    FileState.NO_ACCESS -> R.string.state_no_access
+    FileState.OK -> R.string.state_ok
+}
+
 fun bindRow(v: View, f: FileItem) {
     bindIcon(v.findViewById(R.id.iconBg), v.findViewById(R.id.icon), f)
-    v.findViewById<TextView>(R.id.name).text = f.name
-    v.findViewById<TextView>(R.id.meta).text = metaLine(v.context, f)
+    val name = v.findViewById<TextView>(R.id.name)
+    val meta = v.findViewById<TextView>(R.id.meta)
+    name.text = f.name
+    meta.text = metaLine(v.context, f)
+    // rows are recycled: always set both states
+    meta.setTextColor(v.context.color(if (f.missing) R.color.red else R.color.ink_muted))
+    val a = if (f.missing) 0.55f else 1f
+    name.alpha = a
+    v.findViewById<View>(R.id.iconBg).alpha = a
+}
+
+/** What a tap on a saved (recent) file does: opens it, or says exactly why it can't. */
+fun openRecent(a: Context, f: FileItem, onRemoved: () -> Unit) {
+    if (!f.missing) { openViewer(a, f); return }
+    showMissingDialog(a, f, onRemoved)
+}
+
+fun showMissingDialog(a: Context, f: FileItem, onRemoved: () -> Unit) {
+    val title = if (f.state == FileState.NO_ACCESS) R.string.no_access_title else R.string.deleted_title
+    val body = if (f.state == FileState.NO_ACCESS) R.string.no_access_body else R.string.deleted_body
+    val where = fileLocation(a, f)?.let { "\n\n" + a.getString(R.string.location) + ": " + it } ?: ""
+    MaterialAlertDialogBuilder(a).setTitle(title)
+        .setMessage(a.getString(body, f.name) + where)
+        .setPositiveButton(R.string.remove_recent) { _, _ -> Prefs.removeRecent(f.uri); onRemoved() }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+fun fileLocation(a: Context, f: FileItem): String? {
+    val u = Uri.parse(f.uri)
+    return when (u.scheme) {
+        "file" -> u.path?.substringBeforeLast('/')
+        else -> runCatching { DocumentsContract.getDocumentId(u).substringAfter(':').substringBeforeLast('/', "") }.getOrNull()?.let { "/$it" }
+    }?.ifEmpty { null }
 }
 
 fun openViewer(a: Context, f: FileItem) {
@@ -99,37 +138,36 @@ fun showSortMenu(anchor: View, current: Int = Prefs.sort, save: (Int) -> Unit = 
 }
 
 fun showFileInfo(a: Context, f: FileItem) {
-    val u = Uri.parse(f.uri)
     val ext = Kind.ext(f.name).uppercase()
-    val location = when (u.scheme) {
-        "file" -> u.path?.substringBeforeLast('/')
-        else -> runCatching { DocumentsContract.getDocumentId(u).substringAfter(':').substringBeforeLast('/', "") }.getOrNull()?.let { "/$it" }
-    }
+    val location = fileLocation(a, f)
     val rows = listOf(
+        R.string.status to a.getString(stateLabel(f.state)),
         R.string.name to f.name,
         R.string.format to (ext.ifEmpty { a.getString(R.string.unknown) }),
         R.string.type to a.getString(f.category.label),
         R.string.mime to (f.mime ?: a.getString(R.string.unknown)),
         R.string.size to (if (f.size > 0) "${formatSize(f.size)} (${String.format(Locale.US, "%,d", f.size)} B)" else a.getString(R.string.unknown)),
         R.string.modified to formatDate(a, f.modified).ifEmpty { a.getString(R.string.unknown) },
-        R.string.location to (location?.ifEmpty { null } ?: a.getString(R.string.unknown))
+        R.string.location to (location ?: a.getString(R.string.unknown))
     )
     val msg = rows.joinToString("\n\n") { (k, v) -> a.getString(k) + ": " + v }
-    MaterialAlertDialogBuilder(a).setTitle(R.string.info).setMessage(msg)
+    val d = MaterialAlertDialogBuilder(a).setTitle(R.string.info).setMessage(msg)
         .setPositiveButton(R.string.ok, null)
         .setNeutralButton(R.string.copy_name) { _, _ ->
             a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("name", f.name))
         }
-        .setNegativeButton(R.string.share) { _, _ -> shareFile(a, f) }
-        .show()
+    if (!f.missing) d.setNegativeButton(R.string.share) { _, _ -> shareFile(a, f) }
+    d.show()
 }
 
 /** Overflow menu for a file row: open, share, info and (optionally) remove from recents. */
 fun showFileMenu(anchor: View, f: FileItem, onRemove: (() -> Unit)?) {
     val c = anchor.context
     val m = PopupMenu(c, anchor)
-    m.menu.add(0, 1, 1, R.string.open)
-    m.menu.add(0, 2, 2, R.string.share)
+    if (!f.missing) {
+        m.menu.add(0, 1, 1, R.string.open)
+        m.menu.add(0, 2, 2, R.string.share)
+    }
     m.menu.add(0, 3, 3, R.string.info)
     if (onRemove != null) m.menu.add(0, 4, 4, R.string.remove_recent)
     m.setOnMenuItemClickListener {

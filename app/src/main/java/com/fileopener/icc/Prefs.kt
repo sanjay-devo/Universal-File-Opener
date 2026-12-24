@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Whether a saved file can still be opened. */
+enum class FileState { OK, DELETED, NO_ACCESS }
+
 data class FileItem(
     val uri: String,
     val name: String,
@@ -12,8 +15,11 @@ data class FileItem(
     val modified: Long,
     val mime: String?,
     val isDir: Boolean = false,
-    val opened: Long = 0L
+    val opened: Long = 0L,
+    /** Live state of a saved (recent) file: never stored, filled in by [Storage.check]. */
+    val state: FileState = FileState.OK
 ) {
+    val missing: Boolean get() = state != FileState.OK
     val kind: Kind? get() = if (isDir) null else Kind.of(name, mime)
     val category: Category get() = kind?.category ?: Category.OTHER
 }
@@ -83,14 +89,26 @@ object Prefs {
     }
 
     fun addRecent(f: FileItem) {
+        val old = recents().firstOrNull { it.uri == f.uri }
         val list = recents().filter { it.uri != f.uri }.toMutableList()
-        list.add(0, f.copy(opened = System.currentTimeMillis()))
+        list.add(0, f.copy(size = if (f.size > 0) f.size else old?.size ?: 0, modified = if (f.modified > 0) f.modified else old?.modified ?: 0,
+            opened = System.currentTimeMillis(), state = FileState.OK))
         save(list.take(50))
     }
 
     fun removeRecent(uri: String) = save(recents().filter { it.uri != uri })
 
     fun clearRecents() = save(emptyList())
+
+    /** Drops every recent whose file was deleted or can no longer be read. */
+    fun removeRecents(uris: Collection<String>) { val set = uris.toSet(); save(recents().filter { it.uri !in set }) }
+
+    /** Saves fresher size and date for recents that still exist (keeps order and open time). */
+    fun updateRecentMeta(fresh: List<FileItem>) {
+        val byUri = fresh.filter { !it.missing }.associateBy { it.uri }
+        if (byUri.isEmpty()) return
+        save(recents().map { r -> byUri[r.uri]?.let { n -> r.copy(size = if (n.size > 0) n.size else r.size, modified = if (n.modified > 0) n.modified else r.modified) } ?: r })
+    }
 
     private fun save(list: List<FileItem>) {
         val arr = JSONArray()

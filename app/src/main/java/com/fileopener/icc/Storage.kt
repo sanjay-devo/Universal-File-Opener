@@ -263,4 +263,61 @@ object Storage {
         val type = runCatching { c.contentResolver.getType(uri) }.getOrNull() ?: mimeOf(name!!)
         return FileItem(uri.toString(), name!!, size, mod, type)
     }
+
+    /**
+     * Checks whether a saved file is still there and readable, and returns it with fresh size/date and its [FileState].
+     * Runs on the caller thread (does I/O).
+     */
+    private val localAuthorities = setOf("com.android.externalstorage.documents", "com.android.providers.downloads.documents",
+        "com.android.providers.media.documents", "media", "downloads")
+
+    fun check(c: Context, f: FileItem): FileItem {
+        val uri = runCatching { Uri.parse(f.uri) }.getOrNull() ?: return f.copy(state = FileState.DELETED)
+        if (uri.scheme == "file") {
+            val file = File(uri.path ?: return f.copy(state = FileState.DELETED))
+            return when {
+                !file.exists() -> f.copy(state = FileState.DELETED)
+                !file.canRead() -> f.copy(state = FileState.NO_ACCESS)
+                else -> f.copy(size = file.length(), modified = file.lastModified(), state = FileState.OK)
+            }
+        }
+        var size = f.size; var mod = f.modified
+        val rowFound = try {
+            c.contentResolver.query(uri, null, null, null, null)?.use { cur ->
+                if (!cur.moveToFirst()) return@use false
+                cur.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cur.isNull(it) }?.let { size = cur.getLong(it) }
+                cur.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED).takeIf { it >= 0 && !cur.isNull(it) }?.let { if (cur.getLong(it) > 0) mod = cur.getLong(it) }
+                true
+            } ?: false
+        } catch (e: SecurityException) {
+            return f.copy(state = FileState.NO_ACCESS)
+        } catch (e: Exception) {
+            false
+        }
+        // A cloud provider's row is enough; opening it could start a download.
+        if (rowFound && uri.authority !in localAuthorities) return f.copy(size = size, modified = mod, state = FileState.OK)
+        // The row can outlive the bytes (or a provider may not answer queries): opening is the real test.
+        val state = try {
+            c.contentResolver.openAssetFileDescriptor(uri, "r")?.use { FileState.OK } ?: FileState.DELETED
+        } catch (e: SecurityException) {
+            FileState.NO_ACCESS
+        } catch (e: java.io.FileNotFoundException) {
+            if (rowFound && e.message?.contains("denied", true) == true) FileState.NO_ACCESS else FileState.DELETED
+        } catch (e: Exception) {
+            if (rowFound) FileState.OK else FileState.DELETED
+        }
+        return f.copy(size = size, modified = mod, state = state)
+    }
+
+    /** Checks a list of saved files off the main thread and hands the result back on it. */
+    fun checkAll(c: Context, list: List<FileItem>, done: (List<FileItem>) -> Unit) {
+        val app = c.applicationContext
+        Executors.newSingleThreadExecutor().also { ex ->
+            ex.execute {
+                val out = list.map { runCatching { check(app, it) }.getOrDefault(it) }
+                main.post { done(out) }
+                ex.shutdown()
+            }
+        }
+    }
 }

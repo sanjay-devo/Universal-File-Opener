@@ -150,4 +150,13 @@
     <string name="copied">Copied</string>
     <string name="no_text">No text here</string>
     <string name="no_app">No app can open this link</string>
+    <string name="status">Status</string>
+    <string name="state_ok">Available</string>
+    <string name="state_deleted">Deleted or moved</string>
+    <string name="state_no_access">No permission</string>
+    <string name="deleted_title">File deleted</string>
+    <string name="deleted_body">“%1$s” was deleted or moved from where it was saved, so it can’t be opened anymore.</string>
+    <string name="no_access_title">Can’t read this file</string>
+    <string name="no_access_body">Universal File Opener no longer has permission to read “%1$s”. Open it again from its folder or from the app it came from.</string>
+    <string name="missing_file_exact">This file was deleted or moved. It is no longer at its saved location.</string>
 </resources>

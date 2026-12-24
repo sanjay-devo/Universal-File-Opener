@@ -84,6 +84,8 @@ class ViewerActivity : AppCompatActivity() {
     private var matches: List<Pair<Int, List<RectF>>> = emptyList()
     private var matchIdx = -1
     @Volatile private var destroyed = false
+    /** Set when the file itself is gone or unreadable (not a format problem). */
+    private var missing = FileState.OK
     private var fullscreen = false
     private var savedVis = IntArray(3)
     private var notices = ArrayList<String>()
@@ -375,6 +377,19 @@ class ViewerActivity : AppCompatActivity() {
         val known = intent.getStringExtra(EXTRA_NAME)
         bar.title.text = known ?: ""
         io.execute {
+            // A recent/saved file that was deleted or lost its permission: say exactly that, keep its Recent entry as it was.
+            if (u.scheme == "content" || u.scheme == "file") {
+                val st = runCatching { Storage.check(this, FileItem(u.toString(), known ?: "", 0, 0, null)).state }.getOrDefault(FileState.OK)
+                if (st != FileState.OK) {
+                    main.post {
+                        if (destroyed) return@post
+                        bar.title.text = known ?: u.lastPathSegment?.substringAfterLast('/') ?: ""
+                        missing = st
+                        fail(if (st == FileState.NO_ACCESS) R.string.no_access else R.string.missing_file_exact)
+                    }
+                    return@execute
+                }
+            }
             val f = Storage.describe(this, u).let { d ->
                 if (known != null) d.copy(name = known, mime = d.mime ?: intent.getStringExtra(EXTRA_MIME)) else d
             }.let { if (it.mime == null || it.mime == "application/octet-stream") it.copy(mime = intent.type?.takeIf { t -> t != "*/*" } ?: it.mime) else it }
@@ -1083,7 +1098,7 @@ class ViewerActivity : AppCompatActivity() {
         if (destroyed) return
         fail(when (t) {
             is SecurityException -> R.string.no_access
-            is FileNotFoundException -> R.string.missing_file
+            is FileNotFoundException -> R.string.missing_file_exact
             is UnsupportedFile -> R.string.not_supported
             is OutOfMemoryError -> R.string.too_large
             else -> R.string.corrupted
@@ -1095,7 +1110,18 @@ class ViewerActivity : AppCompatActivity() {
         bottomBar.visibility = View.GONE
         findViewById<View>(R.id.error).visibility = View.VISIBLE
         findViewById<TextView>(R.id.errorSub).setText(msg)
-        findViewById<View>(R.id.openWith).visibility = if (uri != null && msg != R.string.no_access) View.VISIBLE else View.GONE
+        val btn = findViewById<com.google.android.material.button.MaterialButton>(R.id.openWith)
+        if (missing != FileState.OK && uri != null && Prefs.recents().any { it.uri == uri.toString() }) {
+            // another app can't open a file that is gone either: offer to clean up Recent instead
+            btn.visibility = View.VISIBLE
+            btn.setText(R.string.remove_recent)
+            btn.setOnClickListener { Prefs.removeRecent(uri.toString()); finish() }
+        } else btn.visibility = if (uri != null && msg != R.string.no_access && missing == FileState.OK) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.errorTitle)?.setText(when (missing) {
+            FileState.DELETED -> R.string.deleted_title
+            FileState.NO_ACCESS -> R.string.no_access_title
+            FileState.OK -> R.string.cant_open
+        })
         bar.a1.visibility = View.GONE; bar.a2.visibility = View.GONE
         findViewById<View>(R.id.tabsScroll).visibility = View.GONE
     }

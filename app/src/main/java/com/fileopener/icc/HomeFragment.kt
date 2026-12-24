@@ -74,13 +74,27 @@ class HomeFragment : Fragment() {
         recentHeader.visibility = if (rec.isEmpty()) View.GONE else View.VISIBLE
         recentList.visibility = recentHeader.visibility
         val inf = LayoutInflater.from(requireContext())
-        rec.forEach { f ->
+        val rows = rec.map { f ->
             val row = inf.inflate(R.layout.item_file, recentList, false)
             bindRow(row, f)
             row.setOnClickListener { openViewer(requireContext(), f) }
             recentList.addView(row)
+            row
+        }
+        if (rec.isEmpty()) return
+        val gen = ++checkGen
+        Storage.checkAll(requireContext(), rec) { checked ->
+            if (gen != checkGen || view == null) return@checkAll
+            Prefs.updateRecentMeta(checked)
+            checked.forEachIndexed { i, f ->
+                val row = rows.getOrNull(i) ?: return@forEachIndexed
+                bindRow(row, f)
+                row.setOnClickListener { openRecent(requireContext(), f) { updateRecents() } }
+            }
         }
     }
+
+    private var checkGen = 0
 
     override fun onResume() {
         super.onResume()

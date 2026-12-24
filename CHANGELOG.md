@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6 (versionCode 6) – 2026-12-24
+- Recent (and Recent on Home) now checks every saved file: a file that was deleted or moved shows "Deleted or moved" in red (dimmed row) instead of a blank row, and one whose permission was lost shows "No permission".
+- Tapping a deleted file no longer opens the viewer to a generic error: a dialog says the file was deleted or moved, shows its last location, and offers Remove from recent.
+- File info shows a Status line (Available / Deleted or moved / No permission); Open and Share are hidden for missing files.
+- Viewer: a deleted file shows "File deleted" with an exact message and a Remove from recent button (Open with another app is hidden, since no app can open it). Opening a missing file no longer wipes its saved size and date in Recent.
+- Size and date of recent files refresh from the file itself.
+
 ## 1.0.4 (versionCode 4) – 2026-12-24
 - Browse opens like a phone file manager: every file, newest first, grouped by day (Today | N items), sections collapse on tap; each row shows size and folder. Folder icon in the top bar opens folder browsing (Internal storage and added folders).
 - Bottom bar runs edge to edge under the gesture/navigation bar (no cut-off band).
