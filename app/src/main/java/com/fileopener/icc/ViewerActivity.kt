@@ -727,8 +727,10 @@ class ViewerActivity : AppCompatActivity() {
             val info = pdfInfoFor(i) ?: return@execute
             main.post {
                 if (destroyed || page != i) return@post
-                val block = info.texts.firstOrNull { hit(it.first, x, y, 4 * resources.displayMetrics.density) }
-                    ?: info.texts.minByOrNull { b -> b.first.minOf { r -> kotlin.math.abs((r.centerY() * pdfScale) - y) + kotlin.math.abs((r.centerX() * pdfScale) - x) / 4 } }
+                // Blocks without bounds or text can't be selected (some PDFs report empty ones).
+                val texts = info.texts.filter { it.first.isNotEmpty() && it.second.isNotBlank() }
+                val block = texts.firstOrNull { hit(it.first, x, y, 4 * resources.displayMetrics.density) }
+                    ?: texts.minByOrNull { b -> b.first.minOfOrNull { r -> kotlin.math.abs((r.centerY() * pdfScale) - y) + kotlin.math.abs((r.centerX() * pdfScale) - x) / 4 } ?: Float.MAX_VALUE }
                 if (block == null || block.second.isBlank()) { toast(R.string.no_text); return@post }
                 // Narrow to the line under the finger when the block spans many lines.
                 val line = block.first.firstOrNull { hit(listOf(it), x, y, 4 * resources.displayMetrics.density) }
@@ -742,7 +744,7 @@ class ViewerActivity : AppCompatActivity() {
         selectedText = text
         v.selection = rects.map { RectF(it.left * pdfScale, it.top * pdfScale, it.right * pdfScale, it.bottom * pdfScale) }
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-        val area = (focus ?: rects.first()).let { RectF(it.left * pdfScale, it.top * pdfScale, it.right * pdfScale, it.bottom * pdfScale) }
+        val area = (focus ?: rects.firstOrNull() ?: return).let { RectF(it.left * pdfScale, it.top * pdfScale, it.right * pdfScale, it.bottom * pdfScale) }
         selectionMode?.finish()
         selectionMode = v.startActionMode(object : android.view.ActionMode.Callback2() {
             override fun onCreateActionMode(m: android.view.ActionMode, menu: android.view.Menu): Boolean {
