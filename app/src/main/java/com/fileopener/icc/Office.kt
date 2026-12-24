@@ -352,7 +352,7 @@ object Office {
                                 else -> prettyNum(v)
                             }
                             if (v.isNotEmpty() && col in 0 until MAX_COLS && rowIdx >= 0) {
-                                while (rows.size <= rowIdx) rows += ArrayList()
+                                while (rows.size <= rowIdx) rows.add(ArrayList())
                                 val r = rows[rowIdx]
                                 while (r.size <= col) r += ""
                                 r[col] = v
@@ -405,9 +405,9 @@ object Office {
                     "table:table-row" -> {
                         val r = row ?: continue
                         if (r.isEmpty()) pendingRows += rowRepeat else {
-                            repeat(pendingRows) { if (rows.size < MAX_ROWS) rows += ArrayList() }
+                            repeat(pendingRows) { if (rows.size < MAX_ROWS) rows.add(ArrayList()) }
                             pendingRows = 0
-                            repeat(rowRepeat.coerceAtMost(MAX_ROWS)) { if (rows.size < MAX_ROWS) rows += ArrayList(r) else truncated = true }
+                            repeat(rowRepeat.coerceAtMost(MAX_ROWS)) { if (rows.size < MAX_ROWS) rows.add(ArrayList(r)) else truncated = true }
                         }
                         row = null
                     }

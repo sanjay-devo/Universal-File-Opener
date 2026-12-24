@@ -291,7 +291,7 @@ object Legacy {
                 val isContainer = verInst and 0xF == 0xF
                 when {
                     type == 0x0FF0 && isContainer -> { val inst = verInst shr 4; if (inst == 0) { inSlideList++; walk(body, body + len, true); inSlideList-- } }
-                    type == 0x03F3 && listDepth -> slides += ArrayList()
+                    type == 0x03F3 && listDepth -> slides.add(ArrayList())
                     (type == 0x0FA0 || type == 0x0FA8) && listDepth && slides.isNotEmpty() -> {
                         val t = if (type == 0x0FA0) String(s, body, len, Charsets.UTF_16LE) else String(s, body, len, cp1252)
                         slides.last() += t
