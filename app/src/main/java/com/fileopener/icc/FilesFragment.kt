@@ -36,6 +36,7 @@ class FilesFragment : Fragment() {
     private lateinit var allAdapter: AllFilesAdapter
     private lateinit var empty: View
     private lateinit var progress: View
+    private lateinit var refresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     private var raw: List<FileItem> = emptyList()
     private var token = 0
     private val listener: () -> Unit = { if (isAdded && !foldersMode) reload() }
@@ -56,6 +57,16 @@ class FilesFragment : Fragment() {
         val open: (FileItem) -> Unit = { f -> if (f.isDir) { stack += f; reload() } else openViewer(requireContext(), f) }
         adapter = FileAdapter(open, R.drawable.ic_more_vert) { anchor, f -> showFileMenu(anchor, f, null) }
         allAdapter = AllFilesAdapter(open) { anchor, f -> showFileMenu(anchor, f, null) }
+        refresh = v.findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.refresh).apply {
+            isEnabled = true
+            setColorSchemeColors(requireContext().color(R.color.green))
+            setProgressBackgroundColorSchemeColor(requireContext().color(R.color.canvas))
+            // Pull down: folders reload; all-files list does a full rescan (live updates handle the rest).
+            setOnRefreshListener {
+                if (foldersMode) reload()
+                else { val c = requireContext(); if (Perms.has(c) || Storage.folders(c).isNotEmpty()) Storage.rescan(c) else isRefreshing = false }
+            }
+        }
         listView = v.findViewById<RecyclerView>(R.id.list).apply { layoutManager = LinearLayoutManager(context) }
         v.findViewById<MaterialButton>(R.id.emptyAction).setOnClickListener {
             val m = activity as MainActivity
@@ -64,7 +75,8 @@ class FilesFragment : Fragment() {
         reload()
     }
 
-    override fun onStart() { super.onStart(); Storage.addListener(listener) }
+    override fun onStart() { super.onStart(); Storage.addListener(listener); Storage.quickRefresh(requireContext()) }
+    override fun onHiddenChanged(hidden: Boolean) { if (!hidden) { Storage.quickRefresh(requireContext()); if (!foldersMode) reload() } }
     override fun onStop() { super.onStop(); Storage.removeListener(listener) }
 
     fun toRoot() { if (stack.isNotEmpty() || foldersMode) { stack.clear(); foldersMode = false; reload() } }
@@ -98,7 +110,7 @@ class FilesFragment : Fragment() {
                 if (cur == null) Storage.roots(ctx)
                 else Storage.children(ctx, Uri.parse(cur.uri))
             }.getOrDefault(emptyList())
-            main.post { if (t == token && isAdded) { progress.visibility = View.GONE; raw = list; show(list) } }
+            main.post { if (t == token && isAdded) { progress.visibility = View.GONE; refresh.isRefreshing = false; raw = list; show(list) } }
         }
     }
 
@@ -106,7 +118,8 @@ class FilesFragment : Fragment() {
         if (!isAdded) return
         val perm = Perms.has(requireContext())
         val scanning = Storage.scanning
-        progress.visibility = if (scanning) View.VISIBLE else View.GONE
+        progress.visibility = if (scanning && !refresh.isRefreshing) View.VISIBLE else View.GONE
+        if (!scanning) refresh.isRefreshing = false
         val sort = Prefs.allSort
         val sorted = Storage.sorted(index, sort)
         allAdapter.setData(sorted, grouped = sort == 1 || sort == 4)

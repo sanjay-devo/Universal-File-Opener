@@ -14,8 +14,10 @@
         </LinearLayout>
     </LinearLayout>
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <androidx.recyclerview.widget.RecyclerView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:clipToPadding="false" android:paddingTop="8dp" android:paddingBottom="8dp"/>
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/refresh" android:layout_width="match_parent" android:layout_height="match_parent" android:enabled="false">
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:clipToPadding="false" android:paddingTop="8dp" android:paddingBottom="8dp"/>
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
         <LinearLayout android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center"
             android:padding="32dp" android:visibility="gone">
             <FrameLayout android:layout_width="72dp" android:layout_height="72dp" android:background="@drawable/bg_tile" android:backgroundTint="@color/t_folder_bg">

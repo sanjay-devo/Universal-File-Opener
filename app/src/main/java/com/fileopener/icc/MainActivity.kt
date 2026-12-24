@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         if (Storage.index.isEmpty() && !Storage.scanning && (hadPermission || Storage.folders(this).isNotEmpty())) Storage.rescan(this)
         // Ask for full storage access right at startup so browsing, search and categories work everywhere.
         if (!hadPermission && savedInstanceState == null) Perms.ask(this, legacyPerm)
+        Storage.startWatching(this)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -83,11 +84,13 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // Returning from the system "All files access" screen.
         if (!hadPermission && Perms.has(this)) onPermissionGranted()
+        else Storage.quickRefresh(this)
     }
 
     private fun onPermissionGranted() {
         hadPermission = true
         Storage.rescan(this)
+        Storage.startWatching(this)
         refreshStorageViews()
     }
 

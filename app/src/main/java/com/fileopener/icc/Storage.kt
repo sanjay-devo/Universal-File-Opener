@@ -96,6 +96,94 @@ object Storage {
         return out
     }
 
+    // ---- Live updates: new, changed or deleted files show up right away, no full rescan. ----
+    private val watchers = ArrayList<android.os.FileObserver>()
+    private var mediaObserver: android.database.ContentObserver? = null
+    @Volatile private var lastQuick = 0L
+    private val quickRunnable = Runnable { quickRefresh() }
+    private var appCtx: Context? = null
+
+    /** Starts watching common folders (FileObserver, instant) and the media database (ContentObserver). */
+    fun startWatching(c: Context) {
+        val app = c.applicationContext
+        appCtx = app
+        if (!Perms.has(app)) return
+        if (mediaObserver == null) {
+            mediaObserver = object : android.database.ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) { scheduleQuick(120) }
+            }.also {
+                runCatching { app.contentResolver.registerContentObserver(android.provider.MediaStore.Files.getContentUri("external"), true, it) }
+            }
+        }
+        if (watchers.isEmpty()) {
+            val root = runCatching { android.os.Environment.getExternalStorageDirectory() }.getOrNull() ?: return
+            val dirs = listOf("", "Download", "Downloads", "Documents", "DCIM", "DCIM/Camera", "DCIM/Screenshots", "Pictures", "Pictures/Screenshots",
+                "Movies", "Music", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents", "Bluetooth", "Telegram/Telegram Documents")
+            val mask = android.os.FileObserver.CREATE or android.os.FileObserver.CLOSE_WRITE or android.os.FileObserver.MOVED_TO or
+                android.os.FileObserver.DELETE or android.os.FileObserver.MOVED_FROM
+            for (d in dirs) {
+                val dir = if (d.isEmpty()) root else File(root, d)
+                if (!dir.isDirectory) continue
+                @Suppress("DEPRECATION")
+                val o = object : android.os.FileObserver(dir.path, mask) {
+                    override fun onEvent(event: Int, path: String?) {
+                        if (path == null || path.startsWith(".")) return
+                        val f = File(dir, path)
+                        io.execute { applyChange(f, event and (DELETE or MOVED_FROM) != 0) }
+                    }
+                }
+                o.startWatching(); watchers += o
+            }
+        }
+    }
+
+    private fun scheduleQuick(delay: Long) { main.removeCallbacks(quickRunnable); main.postDelayed(quickRunnable, delay) }
+
+    /** One file was created, written, moved or deleted in a watched folder. */
+    private fun applyChange(f: File, gone: Boolean) {
+        if (scanning) return
+        val uri = Uri.fromFile(f).toString()
+        val cur = index
+        val rest = cur.filter { it.uri != uri }
+        val next = if (gone || !f.exists() || f.isDirectory) rest else rest + fromFile(f)
+        if (next.size == cur.size && gone) return
+        index = next
+        notifyAll_()
+    }
+
+    /**
+     * Fast refresh: asks the media database for files changed since the last check and drops files that
+     * no longer exist. Runs in milliseconds, so it is called on every resume and pull-to-refresh.
+     */
+    fun quickRefresh(c: Context? = appCtx) {
+        val app = c?.applicationContext ?: return
+        if (scanning || !Perms.has(app)) return
+        io.execute {
+            val since = lastQuick
+            val now = System.currentTimeMillis()
+            val found = HashMap<String, FileItem>()
+            runCatching {
+                @Suppress("DEPRECATION")
+                val cols = arrayOf(android.provider.MediaStore.MediaColumns.DATA)
+                val sel = "${android.provider.MediaStore.MediaColumns.DATE_MODIFIED} >= ?"
+                app.contentResolver.query(android.provider.MediaStore.Files.getContentUri("external"), cols, sel,
+                    arrayOf(((if (since == 0L) now - 86_400_000L else since - 5_000L) / 1000).toString()), null)?.use { cur ->
+                    while (cur.moveToNext()) {
+                        val p = cur.getString(0) ?: continue
+                        val f = File(p)
+                        if (!f.isFile || f.name.startsWith(".") || p.contains("/.") || p.contains("/Android/data/") || p.contains("/Android/obb/")) continue
+                        val item = fromFile(f); found[item.uri] = item
+                    }
+                }
+            }
+            lastQuick = now
+            val cur = index
+            val kept = cur.filter { it.uri !in found && (!it.uri.startsWith("file:") || File(Uri.parse(it.uri).path ?: "").exists()) }
+            val next = kept + found.values
+            if (next.size != cur.size || found.isNotEmpty()) { index = next; notifyAll_() }
+        }
+    }
+
     fun rescan(c: Context) {
         val app = c.applicationContext
         val gen = ++scanGen
@@ -115,6 +203,7 @@ object Storage {
                 if (gen != scanGen) return@execute
             }
             index = found
+            lastQuick = System.currentTimeMillis()
             scanning = false
             notifyAll_()
         }

@@ -26,10 +26,21 @@ class SettingsFragment : Fragment() {
         // Theme as a dropdown: System default / Light / Dark (stored 0 / 1 / 2).
         val names = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark))
         val field = v.findViewById<MaterialAutoCompleteTextView>(R.id.themeField)
-        field.setSimpleItems(names)
+        field.setAdapter(NoFilterAdapter(requireContext(), names.toList()))
+        field.setDropDownBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.bg_popup))
         field.setText(names[Prefs.theme.coerceIn(0, 2)], false)
         field.setOnItemClickListener { _, _, pos, _ ->
-            if (pos != Prefs.theme) { Prefs.theme = pos; App.applyTheme(pos) }
+            if (pos == Prefs.theme) return@setOnItemClickListener
+            Prefs.theme = pos
+            App.applyTheme(pos)
+            // Some devices (MIUI and others) don't recreate on setDefaultNightMode; make sure the new theme shows.
+            val act = requireActivity()
+            field.post {
+                val sys = android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                val wantNight = when (pos) { 1 -> false; 2 -> true; else -> sys == android.content.res.Configuration.UI_MODE_NIGHT_YES }
+                val isNight = (act.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                if (!act.isFinishing && wantNight != isNight) act.recreate()
+            }
         }
         v.findViewById<View>(R.id.addFolder).setOnClickListener { (activity as MainActivity).pickFolder() }
         v.findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
@@ -139,4 +150,15 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() { super.onResume(); reload() }
     override fun onHiddenChanged(hidden: Boolean) { if (!hidden) reload() }
+}
+
+/** Dropdown list that always shows every option (AutoCompleteTextView would otherwise filter by the current text). */
+class NoFilterAdapter(ctx: android.content.Context, private val items: List<String>) :
+    android.widget.ArrayAdapter<String>(ctx, R.layout.item_dropdown, items) {
+    private val none = object : android.widget.Filter() {
+        override fun performFiltering(c: CharSequence?) = FilterResults().apply { values = items; count = items.size }
+        override fun publishResults(c: CharSequence?, r: FilterResults?) = notifyDataSetChanged()
+        override fun convertResultToString(v: Any?) = v?.toString() ?: ""
+    }
+    override fun getFilter(): android.widget.Filter = none
 }
