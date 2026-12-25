@@ -280,52 +280,81 @@ class ViewerActivity : AppCompatActivity() {
         } else web?.let { pm.print(name, it.createPrintDocumentAdapter(name), null) }
     }
 
-    /** PDF page thumbnails, rendered small and on demand. */
+    /** PDF page grid, shown in place like the slide grid (no popup). Tap a page to open it; grid icon or back closes it. */
+    private var pdfGrid: androidx.recyclerview.widget.RecyclerView? = null
+    private val pdfThumbCache = android.util.LruCache<Int, Bitmap>(80)
+
     private fun showThumbnails() {
+        if (pdfGrid != null) { closePdfGrid(); return }
         val r = pdf ?: return
+        if (selectionMode != null) clearPdfSelection()
         val d = resources.displayMetrics.density
+        val gap = (12 * d).toInt()
+        val cols = (resources.displayMetrics.widthPixels / d / 170f).toInt().coerceAtLeast(2)
         val rv = androidx.recyclerview.widget.RecyclerView(this)
-        rv.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 3)
-        rv.setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
-        val cache = android.util.LruCache<Int, Bitmap>(60)
-        var dialog: androidx.appcompat.app.AlertDialog? = null
+        rv.setBackgroundColor(color(R.color.appbase))
+        rv.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, cols)
+        rv.setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
+        rv.clipToPadding = false
+        val thumbW = ((resources.displayMetrics.widthPixels / cols) * 0.9f).toInt().coerceIn(160, 480)
         rv.adapter = object : androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>() {
             override fun getItemCount() = pdfCount
             override fun onCreateViewHolder(p: ViewGroup, t: Int): androidx.recyclerview.widget.RecyclerView.ViewHolder {
-                val box = LinearLayout(this@ViewerActivity).apply { orientation = LinearLayout.VERTICAL; setPadding((6 * d).toInt(), (6 * d).toInt(), (6 * d).toInt(), (6 * d).toInt()) }
-                val iv = android.widget.ImageView(this@ViewerActivity).apply { adjustViewBounds = true; setBackgroundColor(Color.WHITE); minimumHeight = (120 * d).toInt() }
-                val tv = TextView(this@ViewerActivity).apply { gravity = android.view.Gravity.CENTER; textSize = 12f; setTextColor(color(R.color.ink_muted)) }
-                box.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); box.addView(tv)
-                return object : androidx.recyclerview.widget.RecyclerView.ViewHolder(box) {}
+                val card = LinearLayout(this@ViewerActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (6 * d).toInt())
+                    clipToOutline = true
+                    layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, gap / 2, gap / 2, gap / 2) }
+                }
+                val iv = android.widget.ImageView(this@ViewerActivity).apply {
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true
+                    setBackgroundColor(Color.WHITE); minimumHeight = (140 * d).toInt()
+                }
+                val tv = TextView(this@ViewerActivity).apply {
+                    gravity = android.view.Gravity.CENTER; textSize = 22f; setTextColor(color(R.color.ink_muted))
+                    setPadding(0, (6 * d).toInt(), 0, 0)
+                }
+                card.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); card.addView(tv)
+                return object : androidx.recyclerview.widget.RecyclerView.ViewHolder(card) {}
             }
             override fun onBindViewHolder(h: androidx.recyclerview.widget.RecyclerView.ViewHolder, pos: Int) {
-                val box = h.itemView as LinearLayout
-                val iv = box.getChildAt(0) as android.widget.ImageView
-                (box.getChildAt(1) as TextView).text = (pos + 1).toString()
-                box.setBackgroundColor(if (pos == page) color(R.color.green_wash) else Color.TRANSPARENT)
-                box.setOnClickListener { dialog?.dismiss(); showPdfPage(pos) }
+                val card = h.itemView as LinearLayout
+                val iv = card.getChildAt(0) as android.widget.ImageView
+                (card.getChildAt(1) as TextView).text = (pos + 1).toString()
+                card.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.WHITE); cornerRadius = 14 * d
+                    setStroke((2.5f * d).toInt(), if (pos == page) color(R.color.green) else Color.TRANSPARENT)
+                }
+                card.setOnClickListener { closePdfGrid(); showPdfPage(pos) }
                 iv.tag = pos
-                val c = cache.get(pos)
-                if (c != null) { iv.setImageBitmap(c); return }
+                val c = pdfThumbCache.get(pos)
+                if (c != null && !c.isRecycled) { iv.setImageBitmap(c); return }
                 iv.setImageDrawable(null)
                 io.execute {
+                    if (destroyed) return@execute
                     val bmp = runCatching {
                         synchronized(r) {
                             r.openPage(pos).use { p ->
-                                val w = 220; val hgt = (w.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
-                                Bitmap.createBitmap(w, hgt, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(Color.WHITE); p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
+                                val hgt = (thumbW.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
+                                Bitmap.createBitmap(thumbW, hgt, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(Color.WHITE); p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
                             }
                         }
                     }.getOrNull() ?: return@execute
-                    main.post { cache.put(pos, bmp); if (iv.tag == pos) iv.setImageBitmap(bmp) }
+                    main.post { pdfThumbCache.put(pos, bmp); if (iv.tag == pos) iv.setImageBitmap(bmp) }
                 }
             }
         }
         rv.scrollToPosition(page)
-        val holder = FrameLayout(this)
-        holder.addView(rv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.62f).toInt()))
-        dialog = MaterialAlertDialogBuilder(this).setTitle(getString(R.string.pages_count, pdfCount)).setView(holder)
-            .setNegativeButton(R.string.cancel, null).show()
+        content.addView(rv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        pdfGrid = rv
+        bottomBar.visibility = View.GONE
+    }
+
+    private fun closePdfGrid() {
+        val g = pdfGrid ?: return
+        content.removeView(g)
+        pdfGrid = null
+        if (pdf != null && !fullscreen) bottomBar.visibility = View.VISIBLE
     }
 
     override fun onCreate(s: Bundle?) {
@@ -350,6 +379,7 @@ class ViewerActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (presenting) { setPresenting(false); return }
+                if (pdfGrid != null) { closePdfGrid(); return }
                 if (slideGrid) { toggleSlideGrid(); bottomBar.visibility = if ((rendered?.pages?.size ?: 0) > 1) View.VISIBLE else View.GONE; return }
                 if (fullscreen) { setFullscreen(false); return }
                 if (findBar.visibility == View.VISIBLE) { closeFind(); return }
@@ -714,14 +744,45 @@ class ViewerActivity : AppCompatActivity() {
         return try {
             synchronized(r) {
                 r.openPage(i).use { p ->
+                    val raw = p.textContents
+                    // Android's PdfRenderer returns the page text as ONE PdfPageTextContent built without
+                    // bounds (getBounds() is empty), so every block was filtered out and long-press said
+                    // "No text here" even though the text is there. Rebuild per-line boxes with searchText().
+                    val withBounds = raw.filter { it.bounds.isNotEmpty() && it.text.isNotBlank() }.map { t -> t.bounds to t.text }
                     PdfLinks(
                         p.linkContents.mapNotNull { l -> l.uri?.let { u -> l.bounds to u } },
                         p.gotoLinks.map { g -> g.bounds to g.destination.pageNumber },
-                        p.textContents.map { t -> t.bounds to t.text }
+                        withBounds.ifEmpty { pdfLineBlocks(p, raw.joinToString("\n") { it.text }) }
                     )
                 }
             }.also { pdfInfo[i] = it }
         } catch (_: Throwable) { null }
+    }
+
+    /** Line-level text blocks with real page boxes, found by searching each line (and word, as a fallback) of the page text. */
+    @SuppressLint("NewApi")
+    private fun pdfLineBlocks(p: PdfRenderer.Page, full: String): List<Pair<List<RectF>, String>> {
+        if (full.isBlank()) return emptyList()
+        val wordHits = HashMap<String, List<android.graphics.pdf.models.PageMatchBounds>>()
+        fun search(q: String) = runCatching { p.searchText(q) }.getOrNull().orEmpty()
+        fun nearest(hits: List<android.graphics.pdf.models.PageMatchBounds>, at: Int) =
+            hits.filter { it.bounds.isNotEmpty() }.minByOrNull { kotlin.math.abs(it.textStartIndex - at) }
+        val out = ArrayList<Pair<List<RectF>, String>>()
+        Regex("[^\\r\\n]+").findAll(full).forEach { m ->
+            val line = m.value.trim()
+            if (line.isEmpty()) return@forEach
+            val at = m.range.first + m.value.indexOf(line)
+            val whole = nearest(search(line), at)
+            if (whole != null) { out += whole.bounds to line; return@forEach }
+            // Line didn't match as a whole (odd spacing, ligatures): collect its words instead.
+            val rects = ArrayList<RectF>()
+            Regex("\\S+").findAll(line).forEach { w ->
+                val hits = wordHits.getOrPut(w.value.lowercase()) { search(w.value) }
+                nearest(hits, at + w.range.first)?.let { rects += it.bounds }
+            }
+            if (rects.isNotEmpty()) out += rects to line
+        }
+        return out
     }
 
     private fun hit(rects: List<RectF>, x: Float, y: Float, pad: Float = 0f) = rects.any { r ->
@@ -805,6 +866,7 @@ class ViewerActivity : AppCompatActivity() {
 
     private fun showPdfPage(i: Int) {
         if (i !in 0 until pdfCount) return
+        if (pdfGrid != null) closePdfGrid()
         val dir = if (i > page) 1 else if (i < page) -1 else 0
         page = i
         pageLabel.text = "${i + 1} / $pdfCount"
