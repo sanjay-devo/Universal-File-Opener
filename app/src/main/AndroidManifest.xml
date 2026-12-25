@@ -39,40 +39,6 @@
         <activity android:name=".ViewerActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="content"/>
-                <data android:scheme="file"/>
-                <data android:mimeType="application/pdf"/>
-                <data android:mimeType="application/msword"/>
-                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
-                <data android:mimeType="application/vnd.oasis.opendocument.text"/>
-                <data android:mimeType="application/rtf"/>
-                <data android:mimeType="text/rtf"/>
-                <data android:mimeType="application/vnd.ms-excel"/>
-                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
-                <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet"/>
-                <data android:mimeType="text/csv"/>
-                <data android:mimeType="text/comma-separated-values"/>
-                <data android:mimeType="text/tab-separated-values"/>
-                <data android:mimeType="application/vnd.ms-powerpoint"/>
-                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation"/>
-                <data android:mimeType="application/vnd.oasis.opendocument.presentation"/>
-                <data android:mimeType="application/json"/>
-                <data android:mimeType="application/xml"/>
-                <data android:mimeType="application/zip"/>
-                <data android:mimeType="application/x-zip-compressed"/>
-                <data android:mimeType="application/epub+zip"/>
-                <data android:mimeType="application/vnd.comicbook+zip"/>
-                <data android:mimeType="application/x-cbz"/>
-                <data android:mimeType="application/vnd.android.package-archive"/>
-                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow"/>
-                <data android:mimeType="application/octet-stream"/>
-                <data android:mimeType="text/*"/>
-                <data android:mimeType="image/*"/>
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/pdf"/>
@@ -135,6 +101,107 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
+        <!-- "Open with" handlers, one alias per file type so Settings > Default app can switch each on or off. -->
+        <activity-alias android:name=".OpenPdf" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/pdf"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenWord" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/msword"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
+                <data android:mimeType="application/vnd.oasis.opendocument.text"/>
+                <data android:mimeType="application/rtf"/>
+                <data android:mimeType="text/rtf"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenExcel" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet"/>
+                <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/comma-separated-values"/>
+                <data android:mimeType="text/tab-separated-values"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenPpt" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/vnd.ms-powerpoint"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow"/>
+                <data android:mimeType="application/vnd.oasis.opendocument.presentation"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenText" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="text/*"/>
+                <data android:mimeType="application/json"/>
+                <data android:mimeType="application/xml"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenImage" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenArchive" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/epub+zip"/>
+                <data android:mimeType="application/vnd.comicbook+zip"/>
+                <data android:mimeType="application/x-cbz"/>
+                <data android:mimeType="application/vnd.android.package-archive"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".OpenOther" android:targetActivity=".ViewerActivity" android:exported="true" android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/octet-stream"/>
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".DefaultAppsActivity" android:exported="false"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>

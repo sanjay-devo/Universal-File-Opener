@@ -99,6 +99,12 @@ class SettingsFragment : Fragment() {
             if (!Perms.has(m)) m.askPermission()
         }
 
+        header(root, R.string.default_app)
+        val def = card(root)
+        row(def, R.string.set_as_default, getString(R.string.set_as_default_sub)) {
+            startActivity(android.content.Intent(requireContext(), DefaultAppsActivity::class.java))
+        }
+
         header(root, R.string.viewer)
         val viewer = card(root)
         toggle(viewer, R.string.remember_position, Prefs.rememberPosition) { Prefs.rememberPosition = it }

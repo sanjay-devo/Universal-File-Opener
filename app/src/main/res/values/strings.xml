@@ -159,4 +159,23 @@
     <string name="no_access_title">Can’t read this file</string>
     <string name="no_access_body">Universal File Opener no longer has permission to read “%1$s”. Open it again from its folder or from the app it came from.</string>
     <string name="missing_file_exact">This file was deleted or moved. It is no longer at its saved location.</string>
+    <string name="default_app">Default app</string>
+    <string name="set_as_default">Set as default</string>
+    <string name="set_as_default_sub">Open all files with this app, or choose file types</string>
+    <string name="set_default">Set default</string>
+    <string name="all_files_types">All files</string>
+    <string name="set_all_default">Make default for all</string>
+    <string name="def_word">Word documents</string>
+    <string name="def_excel">Excel and CSV</string>
+    <string name="def_ppt">PowerPoint</string>
+    <string name="def_text">Text and code</string>
+    <string name="def_other">Other files</string>
+    <string name="def_is_default">Default ✓</string>
+    <string name="def_none">Not default yet. Tap Set default, then choose this app and Always.</string>
+    <string name="def_other_app">Opens in %1$s. Tap Set default to change.</string>
+    <string name="def_off">Off. This app won\'t appear for these files.</string>
+    <string name="def_clear_hint">Opening %1$s settings: tap Open by default, then Clear defaults, and come back.</string>
+    <string name="def_choose_always">Choose %1$s, then tap Always</string>
+    <string name="def_set_ok">Set as default ✓</string>
+    <string name="def_help">Android asks you to confirm each file type once: pick this app and tap Always. If another app is already default, its settings open so you can clear it first.</string>
 </resources>

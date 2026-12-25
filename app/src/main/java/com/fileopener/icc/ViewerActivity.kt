@@ -360,6 +360,11 @@ class ViewerActivity : AppCompatActivity() {
     override fun onCreate(s: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(s)
+        // Opened by Settings › Set as default only to let the user pick "Always": confirm and close.
+        if (intent.getBooleanExtra(DefaultAppsActivity.EXTRA_PROBE, false)) {
+            android.widget.Toast.makeText(this, R.string.def_set_ok, android.widget.Toast.LENGTH_SHORT).show()
+            finish(); return
+        }
         setContentView(R.layout.activity_viewer)
         findViewById<View>(R.id.root).applySystemInsets()
         bar = TopBar(findViewById(R.id.root))

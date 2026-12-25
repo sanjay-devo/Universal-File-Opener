@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- PDF: long-press no longer says "No text here" on pages that have text. Android's PdfRenderer returns the page text as one block with no bounds, so line boxes are now rebuilt with searchText() (word-by-word fallback).
+- PDF: page thumbnails open inline as a grid like the slide grid (no popup); tap a page, back, or the grid icon to close.
+- Settings › Default app › Set as default: an All switch plus one switch per file type (PDF, Word, Excel/CSV, PowerPoint, Text/code, Images, Archives, Other). Off hides the app from "Open with" for that type. Set default opens Android's picker (choose the app, then Always) or, if another app is default, that app's settings to clear it first; "Make default for all" walks every type in turn.
+- Open-with handlers moved to one activity-alias per type, so a default chosen on an older version may need to be set once again.
+
 ## 1.0.6 (versionCode 6) – 2026-12-24
 - Recent (and Recent on Home) now checks every saved file: a file that was deleted or moved shows "Deleted or moved" in red (dimmed row) instead of a blank row, and one whose permission was lost shows "No permission".
 - Tapping a deleted file no longer opens the viewer to a generic error: a dialog says the file was deleted or moved, shows its last location, and offers Remove from recent.
