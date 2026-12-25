@@ -3,6 +3,8 @@
 
     <!-- Full device file access so every file can be browsed, searched and opened. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Install an opened .apk directly (system install screen). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
@@ -202,6 +204,7 @@
             </intent-filter>
         </activity-alias>
         <activity android:name=".DefaultAppsActivity" android:exported="false"/>
+        <receiver android:name=".InstallReceiver" android:exported="false"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>

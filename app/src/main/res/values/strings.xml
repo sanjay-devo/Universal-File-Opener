@@ -99,7 +99,7 @@
     <string name="wrong_password">Wrong password. Try again.</string>
     <string name="missing_file">The file was moved or deleted.</string>
     <string name="archive_note">Archive contents are listed only. Nothing is extracted.</string>
-    <string name="apk_note">Package details only. The app is not installed or run.</string>
+    <string name="apk_note">Package details. Tap the install icon to install again.</string>
     <string name="storage_access">Storage access</string>
     <string name="all_files_access">All files access</string>
     <string name="access_granted">Allowed: internal storage is browsed and searched directly.</string>
@@ -178,4 +178,10 @@
     <string name="def_choose_always">Choose %1$s, then tap Always</string>
     <string name="def_set_ok">Set as default ✓</string>
     <string name="def_help">Android asks you to confirm each file type once: pick this app and tap Always. If another app is already default, its settings open so you can clear it first.</string>
+    <string name="install">Install</string>
+    <string name="installing">Opening installer…</string>
+    <string name="installed">App installed</string>
+    <string name="install_cancelled">Install cancelled</string>
+    <string name="install_failed">Install failed: %1$s</string>
+    <string name="install_allow">Allow this app under Install unknown apps, then come back. Install starts by itself.</string>
 </resources>

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- APK: opening an .apk starts the install straight away (system install screen via PackageInstaller); first time it opens Install unknown apps for this app and continues by itself after you allow it. Install icon in the top bar to try again; package details stay behind.
 - PDF: long-press no longer says "No text here" on pages that have text. Android's PdfRenderer returns the page text as one block with no bounds, so line boxes are now rebuilt with searchText() (word-by-word fallback).
 - PDF: page thumbnails open inline as a grid like the slide grid (no popup); tap a page, back, or the grid icon to close.
 - Settings › Default app › Set as default: an All switch plus one switch per file type (PDF, Word, Excel/CSV, PowerPoint, Text/code, Images, Archives, Other). Off hides the app from "Open with" for that type. Set default opens Android's picker (choose the app, then Always) or, if another app is default, that app's settings to clear it first; "Make default for all" walks every type in turn.

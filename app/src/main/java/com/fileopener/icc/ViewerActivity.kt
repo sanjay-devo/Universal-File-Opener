@@ -450,6 +450,11 @@ class ViewerActivity : AppCompatActivity() {
         val k = kind ?: run { fail(R.string.not_supported); return }
         val u = uri ?: return
         progress.visibility = View.VISIBLE
+        if (k == Kind.APK) {
+            // Opening an .apk starts the install right away; the package details stay behind it.
+            bar.action(bar.a1, R.drawable.ic_install, R.string.install) { startApkInstall() }
+            startApkInstall()
+        }
         when (k) {
             Kind.BITMAP, Kind.GIF -> loadImage(u, k)
             Kind.PDF -> loadPdf(u)
@@ -458,6 +463,22 @@ class ViewerActivity : AppCompatActivity() {
                 main.post { if (!destroyed) show(r) }
             }
         }
+    }
+
+    /** Set while waiting for the user to allow "Install unknown apps"; install resumes in onResume. */
+    private var installPending = false
+
+    private fun startApkInstall() {
+        val u = uri ?: return
+        if (!ApkInstaller.ensureAllowed(this)) { installPending = true; return }
+        installPending = false
+        ApkInstaller.install(this, u)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (installPending && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) startApkInstall()
+        else installPending = false
     }
 
     private fun open(u: Uri): InputStream = contentResolver.openInputStream(u) ?: throw FileNotFoundException()
