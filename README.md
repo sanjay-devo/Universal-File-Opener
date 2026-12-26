@@ -6,11 +6,11 @@ Opens images (JPG, PNG, WEBP, GIF, BMP, SVG, HEIC, AVIF, ICO), PDF, DOC/DOCX/ODT
 
 Build: add `keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) in the project root, then `./gradlew assembleRelease`.
 
-## Latest release: 1.0.6
+## Latest release: 1.0.7
 
-Signed APK: [`release/1.0.6/UniversalFileOpener-1.0.6.apk`](release/1.0.6/UniversalFileOpener-1.0.6.apk) (versionCode 6, minSdk 24, targetSdk 37). SHA-256 in `release/1.0.6/SHA256SUMS`. Installs over earlier versions as an update.
+Signed APK: [`release/1.0.7/UniversalFileOpener-1.0.7.apk`](release/1.0.7/UniversalFileOpener-1.0.7.apk) (versionCode 7, minSdk 24, targetSdk 37). SHA-256 in `release/1.0.7/SHA256SUMS`. Installs over earlier versions as an update.
 
-What's new in 1.0.6: deleted or moved files in Recent are marked "Deleted or moved" (or "No permission") instead of failing to open; tapping one explains why and offers Remove from recent; File info shows the file's status.
+What's new in 1.0.7: PowerPoint slides look like the original (real positions, colours, backgrounds, fonts, bullets, tables, pictures); slides scroll up and down like Google Slides; Present fits the slide to the screen. Also: APK files install directly, Set as default page, PDF long-press text fix and inline page grid.
 
 What's new in 1.0.4: Browse shows all files newest first grouped by day, edge-to-edge bottom bar, theme dropdown, smaller touch circles, header and search bar colours. In 1.0.3: Google Docs / Sheets / Slides style view mode (outline, word count, print layout, cell bar, go to cell, gridlines, slide grid, Present, speaker notes, PDF thumbnails, print). In 1.0.1: All files access at startup, content-based file detection, ZIP / CBZ / EPUB / APK support, Share / File info / Full screen in the viewer, password-protected PDFs, reading position, Home · Browse · Recent navigation. Full list in [CHANGELOG.md](CHANGELOG.md).
 
