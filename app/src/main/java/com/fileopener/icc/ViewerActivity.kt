@@ -110,6 +110,9 @@ class ViewerActivity : AppCompatActivity() {
     private var gridlines = true
     private var presenting = false
     private var slideGrid = false
+    /** Slides shown as one vertical deck (Google Slides style); go() scrolls instead of reloading. */
+    private var deckLoaded = false
+    private var pendingScroll = -1
 
     private val toolsJs = """
         (function(){
@@ -121,6 +124,12 @@ class ViewerActivity : AppCompatActivity() {
             var o=document.querySelector('td.sel'); if(o) o.classList.remove('sel'); td.classList.add('sel');
             var h=g.rows[0].cells[td.cellIndex]; FO.cell((h?h.textContent:'')+td.parentNode.cells[0].textContent, td.textContent);
           }); }
+          var dk=document.querySelector('.deckview');
+          if(dk && window.FO && !document.foDeck){ document.foDeck=1; var last=-1, tm=0;
+            window.addEventListener('scroll',function(){ if(tm) return; tm=setTimeout(function(){ tm=0;
+              var w=document.querySelectorAll('.pwrap'), mid=window.innerHeight*0.4, cur=0;
+              for(var i=0;i<w.length;i++){ if(w[i].getBoundingClientRect().top<=mid) cur=i; else break; }
+              if(cur!==last){ last=cur; FO.cur(cur); } },120); },{passive:true}); }
           if(window.FO && !document.foTap){ document.foTap=1; document.addEventListener('click',function(e){
             if(document.body.classList.contains('present')) FO.tap(e.clientX/window.innerWidth);
           }); }
@@ -146,6 +155,7 @@ class ViewerActivity : AppCompatActivity() {
     inner class Bridge {
         @android.webkit.JavascriptInterface fun cell(ref: String, value: String) { main.post { showCell(ref, value) } }
         @android.webkit.JavascriptInterface fun slide(i: Int) { main.post { slideGrid = false; bottomBar.visibility = if ((rendered?.pages?.size ?: 0) > 1 && !fullscreen) View.VISIBLE else bottomBar.visibility; go(i) } }
+        @android.webkit.JavascriptInterface fun cur(i: Int) { main.post { if (deckLoaded && !presenting && i != page && i in (rendered?.pages?.indices ?: IntRange.EMPTY)) { page = i; pageUi(i) } } }
         @android.webkit.JavascriptInterface fun tap(x: Float) { main.post { if (presenting) { if (x < 0.3f) go(page - 1) else go(page + 1) } } }
     }
 
@@ -226,11 +236,12 @@ class ViewerActivity : AppCompatActivity() {
         val r = rendered ?: return
         if (slideGrid) { slideGrid = false; go(page); return }
         slideGrid = true
+        deckLoaded = false
         val pal = Palette.of(this)
         val sb = StringBuilder("<div class=\"thumbs\">")
         r.pages.forEachIndexed { i, html ->
             val body = html.substringAfter("<body", "").substringAfter('>').substringBeforeLast("</body>")
-            sb.append("<div class=\"thumb").append(if (i == page) " cur" else "").append("\" onclick=\"FO.slide($i)\"><div class=\"tin\">")
+            sb.append("<div class=\"thumb").append(if (i == page) " cur" else "").append("\" onclick=\"FO.slide($i)\"><div class=\"tin").append(if (body.contains("pslide")) " ptin" else "").append("\">")
                 .append(body).append("</div><span>").append(i + 1).append("</span></div>")
         }
         sb.append("</div>")
@@ -249,7 +260,7 @@ class ViewerActivity : AppCompatActivity() {
         } else {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             setFullscreen(false)
-            applyPageState()
+            if (rendered?.deck != null) go(page) else applyPageState()
             if ((rendered?.pages?.size ?: 0) > 1) bottomBar.visibility = View.VISIBLE
         }
     }
@@ -575,7 +586,10 @@ class ViewerActivity : AppCompatActivity() {
                 if (u.fragment != null && (u.scheme == null || u.scheme == "about" || u.scheme == "data")) return false
                 openLink(u); return true
             }
-            override fun onPageFinished(v: WebView, url: String?) { if (!slideGrid) applyPageState() }
+            override fun onPageFinished(v: WebView, url: String?) {
+                if (!slideGrid) applyPageState()
+                if (deckLoaded && pendingScroll >= 0) { val k = pendingScroll; pendingScroll = -1; scrollDeck(k, false) }
+            }
         }
         w.setFindListener { active, total, done -> if (done) findCount.text = if (total == 0) getString(R.string.no_matches) else "${active + 1}/$total" }
         content.addView(w, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -628,6 +642,17 @@ class ViewerActivity : AppCompatActivity() {
         val r = rendered ?: return
         if (i !in r.pages.indices) return
         val dir = if (i > page) 1 else if (i < page) -1 else 0
+        if (r.deck != null && !presenting) {
+            page = i
+            slideGrid = false
+            web?.clearMatches()
+            if (findBar.visibility == View.VISIBLE) findCount.text = ""
+            if (deckLoaded) scrollDeck(i, true)
+            else { deckLoaded = true; pendingScroll = i; web?.loadDataWithBaseURL(null, r.deck, "text/html", "utf-8", null) }
+            pageUi(i)
+            return
+        }
+        deckLoaded = false
         page = i
         slideGrid = false
         if (vmode == VMode.SHEET) findViewById<View>(R.id.cellBar).visibility = View.GONE
@@ -635,6 +660,15 @@ class ViewerActivity : AppCompatActivity() {
         if (findBar.visibility == View.VISIBLE) findCount.text = ""
         web?.loadDataWithBaseURL(null, r.pages[i], "text/html", "utf-8", null)
         web?.let { slideIn(it, dir) }
+        pageUi(i)
+    }
+
+    private fun scrollDeck(i: Int, smooth: Boolean) {
+        js("(function(){var e=document.getElementById('s$i'); if(e) e.scrollIntoView({behavior:'${if (smooth) "smooth" else "auto"}',block:'start'});})()")
+    }
+
+    private fun pageUi(i: Int) {
+        val r = rendered ?: return
         pageLabel.text = "${i + 1} / ${r.pages.size}"
         findViewById<View>(R.id.btnPrev).isEnabled = i > 0
         findViewById<View>(R.id.btnNext).isEnabled = i < r.pages.size - 1
@@ -1160,7 +1194,7 @@ class ViewerActivity : AppCompatActivity() {
         val keep = page
         io.execute {
             val r = runCatching { convert(u, k) }.getOrNull() ?: return@execute
-            main.post { if (!destroyed) { rendered = r; go(keep.coerceIn(0, r.pages.size - 1)) } }
+            main.post { if (!destroyed) { rendered = r; deckLoaded = false; go(keep.coerceIn(0, r.pages.size - 1)) } }
         }
     }
 

@@ -59,6 +59,20 @@ object Html {
             .thumb.cur{border-color:${p.green}}
             .thumb .tin{height:96px;overflow:hidden;pointer-events:none}
             .thumb .tin .slide{zoom:.3;min-height:300px;border-radius:0}
+            .pslide{position:relative;width:100%;overflow:hidden;container-type:inline-size;background:#fff;color:#000;font-family:Calibri,Carlito,'Segoe UI',Roboto,sans-serif;line-height:1.2;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+            .pslide .psp{position:absolute;margin:0;box-sizing:border-box;overflow:visible;word-wrap:break-word;overflow-wrap:break-word}
+            .pslide img.psp{max-width:none;border-radius:0;object-fit:fill}
+            .pslide .pp{margin:0;white-space:pre-wrap}
+            .pslide table{border-collapse:collapse;margin:0}
+            .pslide td{border:none}
+            .deckview{padding:12px 10px 40px}
+            .pwrap{max-width:900px;margin:0 auto 18px;position:relative}
+            .pwrap .slide{margin:0}
+            .pnum{font-size:12px;color:${p.muted};text-align:center;padding-top:6px}
+            .present .pslide{width:min(100vw,calc(100vh * var(--r,1.7778)));position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:none}
+            body.present.pdeck{background:#000;height:100vh;overflow:hidden}
+            .thumb .tin .pslide{box-shadow:none}
+            .thumb .tin.ptin{height:auto}
             .thumb span{display:block;text-align:center;font-size:12px;color:${p.muted};padding:4px 0}
         """.trimIndent()
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>$css</style></head><body class=\"$kind\">$body</body></html>"

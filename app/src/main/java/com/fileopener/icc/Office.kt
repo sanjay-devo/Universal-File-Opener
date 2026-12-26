@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
 
 /** Result of converting a file: one or more HTML pages, shown single, as tabs (sheets) or paged (slides). */
 class Rendered(val pages: List<String>, val labels: List<String> = emptyList(), val mode: Mode = Mode.SINGLE, val notice: Int? = null,
-               val notes: List<String> = emptyList()) {
+               val notes: List<String> = emptyList(), val deck: String? = null) {
     enum class Mode { SINGLE, TABS, PAGED }
 }
 
@@ -444,6 +444,11 @@ object Office {
 
     // ---------- Presentations ----------
     fun pptx(zip: Map<String, ByteArray>, pal: Palette): Rendered {
+        runCatching { Pptx.render(zip, pal, { rels(zip, it) }, { b, t -> resolve(b, t) }) }.getOrNull()?.let { return it }
+        return pptxSimple(zip, pal)
+    }
+
+    private fun pptxSimple(zip: Map<String, ByteArray>, pal: Palette): Rendered {
         val pres = zip["ppt/presentation.xml"] ?: throw UnsupportedFile()
         val rel = rels(zip, "ppt/_rels/presentation.xml.rels")
         val slides = ArrayList<String>()
@@ -502,7 +507,17 @@ object Office {
             if (inSp) Unit
             Html.page(pal, "<div class=\"slide\">$out</div>", "slides")
         }
-        return Rendered(pages, mode = Rendered.Mode.PAGED, notes = notes)
+        return Rendered(pages, mode = Rendered.Mode.PAGED, notes = notes, deck = deckOf(pal, pages))
+    }
+
+    /** All slides one below the other (vertical scroll, like Google Slides). */
+    private fun deckOf(pal: Palette, pages: List<String>): String {
+        val sb = StringBuilder()
+        pages.forEachIndexed { i, h ->
+            val body = h.substringAfter("<body", "").substringAfter('>').substringBeforeLast("</body>")
+            sb.append("<div class=\"pwrap\" id=\"s$i\">").append(body).append("<div class=\"pnum\">").append(i + 1).append("</div></div>")
+        }
+        return Html.page(pal, sb.toString(), "slides deckview")
     }
 
     /** Speaker notes: text of the body placeholder on a notes slide. */
@@ -552,7 +567,7 @@ object Office {
             }
         }
         if (pages.isEmpty()) throw UnsupportedFile()
-        return Rendered(pages, mode = Rendered.Mode.PAGED)
+        return Rendered(pages, mode = Rendered.Mode.PAGED, deck = deckOf(pal, pages))
     }
 
     // ---------- RTF ----------

@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.7 (versionCode 7) – 2026-12-26
+- PowerPoint: new renderer that keeps the original layout. Every text box, shape, picture, table and line sits at its real position and size; slide, layout and master backgrounds (solid, gradient, picture), theme colours (lumMod/lumOff/tint/shade), fonts, font sizes, bold/italic/underline, alignment, bullets and numbering, rotation, picture crop and rounded/elliptical shapes are applied. Text scales with the slide, so it looks the same on any screen.
+- Slides scroll up and down in one list like Google Slides (no more left/right paging); the page counter follows the scroll and prev/next jump to a slide. ODP slides use the same vertical list.
+- Present (Play): one slide fills the screen at its real aspect ratio on a black background; tap right/left for next/previous.
 - APK: opening an .apk starts the install straight away (system install screen via PackageInstaller); first time it opens Install unknown apps for this app and continues by itself after you allow it. Install icon in the top bar to try again; package details stay behind.
 - PDF: long-press no longer says "No text here" on pages that have text. Android's PdfRenderer returns the page text as one block with no bounds, so line boxes are now rebuilt with searchText() (word-by-word fallback).
 - PDF: page thumbnails open inline as a grid like the slide grid (no popup); tap a page, back, or the grid icon to close.
